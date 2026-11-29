@@ -4642,12 +4642,20 @@ function keyIdeas(s){
   return out.slice(0, 10);
 }
 function sumOf(s){ return s.sum || (EXTRA.sum||{})[s.id] || null; }
+// 5th-grade summaries (Nov 2026: "she always knows it's the one with the most writing"). Each story gets three wrong choices
+// written to the same length as the right one: one that tells only part of the story, one that gets a key fact wrong, and one
+// that is true but about small details. Some are longer than the right answer, so length gives nothing away.
+const SUM5 = {/*SUM5DATA*/};
+function sumKey(s){ return s.series ? s.series + ':' + s.chap : s.id; }
+function sumHard(s){ const h = SUM5[sumKey(s)]; return h && h.length === 3 ? h : null; }
 function afterSeq(){ if (sumOf(R.s)) go({name:'sum', stage:'pick'}); else finishStory(); }
 function vSum(){
-  const s = R.s, sum = sumOf(s), v = view;
+  const s = R.s, hard = sumHard(s), sum = hard ? [sumOf(s)[0]].concat(hard) : sumOf(s), v = view;
   if (v.stage === 'pick'){
-    const q = v.q || (v.q = {order: shuffle([0,1,2]), wrong:[], tries:0, done:false});
-    const why = q.last === 1 ? 'That one only tells one small part. A summary tells the most important things.' : q.last === 2 ? 'That did not happen in the story.' : '';
+    const q = v.q || (v.q = {order: shuffle(sum.map((_, i) => i)), wrong:[], tries:0, done:false});
+    const why = hard ? (q.last === 1 ? 'That is true, but it only tells part of the story. A summary covers the beginning, the middle and the end.'
+        : q.last === 2 ? 'Look back at the story: one important part of that did not happen that way.' : q.last === 3 ? 'That is true, but it is about small details, not the most important ideas.' : '')
+      : q.last === 1 ? 'That one only tells one small part. A summary tells the most important things.' : q.last === 2 ? 'That did not happen in the story.' : '';
     app.innerHTML = `${topbar(null)}
     <div class="card" style="display:flex;flex-direction:column;gap:14px">
       <span class="skill">Summary</span><h2>Which sentence tells the whole story best?</h2>
