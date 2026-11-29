@@ -152,6 +152,10 @@ label.lab{font-weight:600;display:block;margin-bottom:6px}
 .item{background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .item .big{font-size:2.6rem;line-height:1.1}
 .item.own{border-color:var(--good);background:var(--good-soft)}
+.tset{display:flex;flex-direction:column;gap:10px}.tset.complete{border-color:#d97706}.tset h3{margin:0}
+.tname{font-size:.85rem;text-align:center;font-weight:600}.rar{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.item.locked{opacity:.75;border-style:dashed}.tegg,.tgot{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.tegg .big,.tgot .big{font-size:2.8rem}.tgot{border-width:3px}
+.tgot .rar{display:block}.tbadges{display:flex;flex-wrap:wrap;gap:8px}.tbadge{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#fef3c7;border:2px solid #d97706;font-weight:700;font-size:.9rem}.tbadge b{font-size:1.3rem}
 .shelf{display:flex;flex-wrap:wrap;gap:6px;font-size:2rem;min-height:48px;padding:10px;border-radius:16px;background:var(--soft)}
 
 /* celebrate */
@@ -1048,9 +1052,25 @@ function isName(n){ return !!(view.names && n && (view.names.has(n) || (n.endsWi
 function sayNames(s){ return new Set((sayOf(s) || []).filter(([n]) => /^[A-Z]/.test(n)).flatMap(([n]) => n.split(' ').map(norm))); }
 const CATS = {fun:'Fun stories', tales:'Tales, myths & poems', fiction:'Realistic fiction', people:'Real people', mine:'My new stories'};
 const SKILLS = ['detail','inference','vocabulary','main idea','character','figurative language','memory'];
-const SHOP = [
- ['🦊',30],['🐢',30],['🐙',40],['🦉',40],['🚀',50],['🌈',50],['🦖',60],['🐉',70],
- ['🏰',80],['🛸',90],['🦄',100],['🌋',110],['🏆',130],['👑',150],['💎',200],['🪐',250]];
+// Treasure collections (Nov 2026: "she has all the treasures"). Ten themed sets of eight. Each set has four common, two rare,
+// one epic and one legendary treasure; the legendary one unlocks once the other seven in its set are found. Finishing a set
+// pays a bonus and hangs its badge in the trophy room. The sixteen original treasures sit inside these sets, so nothing
+// anyone already bought is lost, and a treasure is still just its emoji in p.owned (shared with sports gear, so no overlaps).
+const RARITY = {c:{name:'Common', cost:60, col:'#64748b'}, r:{name:'Rare', cost:140, col:'#2563eb'}, e:{name:'Epic', cost:280, col:'#9333ea'}, l:{name:'Legendary', cost:600, col:'#d97706'}};
+const TSETS = [
+  {id:'space', name:'Space Explorer', icon:'🚀', bonus:200, items:[['🚀','Rocket','c'],['🌙','Moon','c'],['☄️','Comet','c'],['🛰️','Satellite','c'],['🪐','Ringed planet','r'],['👽','Friendly alien','r'],['🛸','Flying saucer','e'],['🌌','Galaxy','l']]},
+  {id:'dino', name:'Dino Dig', icon:'🦖', bonus:200, items:[['🦴','Fossil bone','c'],['🥚','Dino egg','c'],['🪨','Fossil rock','c'],['🐊','Crocodile cousin','c'],['🦕','Long-neck','r'],['🌋','Volcano','r'],['🦣','Woolly mammoth','e'],['🦖','T. rex','l']]},
+  {id:'ocean', name:'Ocean Deep', icon:'🐙', bonus:200, items:[['🐚','Seashell','c'],['🐠','Tropical fish','c'],['🦀','Crab','c'],['🪸','Coral','c'],['🐢','Sea turtle','r'],['🐡','Pufferfish','r'],['🐙','Octopus','e'],['🐋','Blue whale','l']]},
+  {id:'myth', name:'Myths & Legends', icon:'🐉', bonus:250, items:[['🪄','Magic wand','c'],['🔮','Crystal ball','c'],['🧚','Fairy','c'],['🧞','Genie','c'],['🧜','Merperson','r'],['🏰','Castle','r'],['🦄','Unicorn','e'],['🐉','Dragon','l']]},
+  {id:'royal', name:'Royal Vault', icon:'👑', bonus:250, items:[['🪙','Gold coin','c'],['🗝️','Old key','c'],['📿','Beads','c'],['🏺','Ancient vase','c'],['💍','Ring','r'],['🏆','Golden cup','r'],['💎','Diamond','e'],['👑','Crown','l']]},
+  {id:'woods', name:'Wild Woods', icon:'🦊', bonus:200, items:[['🍄','Mushroom','c'],['🦔','Hedgehog','c'],['🦝','Raccoon','c'],['🦌','Deer','c'],['🦉','Owl','r'],['🐺','Wolf','r'],['🐻','Bear','e'],['🦊','Fox','l']]},
+  {id:'sky', name:'Wild Weather', icon:'🌈', bonus:200, items:[['☀️','Sunshine','c'],['❄️','Snowflake','c'],['⚡','Lightning','c'],['🪁','Kite','c'],['🌪️','Tornado','r'],['🌠','Shooting star','r'],['🌈','Rainbow','e'],['🌞','Golden sun','l']]},
+  {id:'band', name:'Rock Band', icon:'🎸', bonus:200, items:[['🥁','Drum','c'],['🎺','Trumpet','c'],['🎻','Violin','c'],['🪇','Maracas','c'],['🎹','Keyboard','r'],['🎧','Headphones','r'],['🎤','Microphone','e'],['🎸','Electric guitar','l']]},
+  {id:'sweets', name:'Sweet Shop', icon:'🧁', bonus:200, items:[['🍬','Candy','c'],['🍪','Cookie','c'],['🍭','Lollipop','c'],['🍩','Donut','c'],['🍫','Chocolate bar','r'],['🍦','Ice cream','r'],['🧁','Cupcake','e'],['🎂','Birthday cake','l']]},
+  {id:'lab', name:"Inventor's Lab", icon:'🔬', bonus:250, items:[['🧲','Magnet','c'],['⚙️','Gear','c'],['🧪','Test tube','c'],['💡','Bright idea','c'],['🔭','Telescope','r'],['🧬','DNA','r'],['🔬','Microscope','e'],['🤖','Robot','l']]}
+];
+const TREASURES = TSETS.flatMap(t => t.items.map(([e, n, r]) => ({e, n, r, set:t.id, cost:RARITY[r].cost})));
+
 const AVATARS = ['🦊','🐼','🐯','🐸','🐙','🦉','🐢','🦁','🐨','🐧','🦈','🐲'];
 const TITLES = ['Page Turner','Word Explorer','Story Seeker','Book Adventurer','Chapter Champion','Reading Wizard','Library Legend'];
 const STOPS = 15;               // stops on the story map
@@ -1987,21 +2007,55 @@ function buyPart(b, pt){
   if (buildDone(p, b)){ addCoins(b.bonus, b.name + ' complete!'); confetti(120); view.done = b.id; } else confetti(25);
   render();
 }
+function tsetDone(p, t){ return t.items.every(i => p.owned.includes(i[0])); }
+// the legendary treasure in a set opens once the other seven are found
+function tLocked(p, t){ return t.r === 'l' && !TSETS.find(x => x.id === t.set).items.every(i => i[2] === 'l' || p.owned.includes(i[0])); }
+function buyTreasure(t, how){
+  const p = me(), cost = how === 'egg' ? EGG_COST : t.cost;
+  if (p.coins < cost || p.owned.includes(t.e) || (how !== 'egg' && tLocked(p, t))) return;
+  const set = TSETS.find(x => x.id === t.set), was = tsetDone(p, set);
+  p.coins -= cost; p.owned.push(t.e); save();
+  view.got = {e:t.e, n:t.n, r:t.r, how};
+  if (!was && tsetDone(p, set)){ p.tsets = p.tsets || {}; p.tsets[set.id] = today(); addCoins(set.bonus, set.name + ' complete!'); view.setDone = set.id;
+    cheer('trophy', `${set.name} complete!`, `All 8 treasures found. +${set.bonus} bonus coins!`, 60); }
+  else confetti(t.r === 'l' ? 120 : t.r === 'e' ? 80 : 40);
+  render();
+}
+// Mystery egg: a surprise common, rare or epic treasure you do not have yet (never a legendary: those are earned by finishing a set)
+const EGG_COST = 100;
+function eggPool(p){ return TREASURES.filter(t => t.r !== 'l' && !p.owned.includes(t.e)); }
+function openEgg(){ const p = me(), pool = eggPool(p); if (!pool.length || p.coins < EGG_COST) return;
+  const w = {c:6, r:3, e:1}, bag = pool.flatMap(t => Array(w[t.r]).fill(t)); buyTreasure(bag[Math.floor(Math.random() * bag.length)], 'egg'); }
+function treasureTab(p){
+  const own = TREASURES.filter(t => p.owned.includes(t.e)).length, pool = eggPool(p), g = view.got, sd = view.setDone && TSETS.find(t => t.id === view.setDone);
+  return `${g ? `<div class="card tgot" style="border-color:${RARITY[g.r].col}"><span class="big">${g.e}</span><div><b>${g.how === 'egg' ? 'The mystery egg hatched: ' : 'You got '}${esc(g.n)}!</b><span class="rar" style="color:${RARITY[g.r].col}">${RARITY[g.r].name}</span>${sd ? `<p>🏆 ${esc(sd.name)} complete! +${sd.bonus} bonus coins.</p>` : ''}</div></div>` : ''}
+  <div class="card tegg"><span class="big">🥚</span><div style="flex:1;min-width:0"><b>Mystery egg</b><p class="mut" style="margin:2px 0 0">Hatches a surprise treasure you don't have yet. Could be rare or even epic!</p></div>
+    ${pool.length ? `<button class="btn ${p.coins >= EGG_COST ? 'sun' : 'ghost'}" ${p.coins >= EGG_COST ? '' : 'disabled'} data-a="${A(openEgg)}"><span class="coin"></span>${EGG_COST}</button>` : '<span class="chip">All hatched!</span>'}</div>
+  <p class="mut">${own} of ${TREASURES.length} treasures found · ${TSETS.filter(t => tsetDone(p, t)).length} of ${TSETS.length} collections complete. Finish a collection for a bonus and a badge. Each <b style="color:${RARITY.l.col}">Legendary</b> treasure unlocks when you find the other seven in its collection.</p>
+  ${TSETS.map(t => { const n = t.items.filter(i => p.owned.includes(i[0])).length, done = n === 8;
+    return `<div class="card tset ${done ? 'complete' : ''}"><div class="row spread"><h3>${t.icon} ${esc(t.name)}</h3><span class="chip">${done ? '🏆 Complete' : `${n} of 8 · +${t.bonus} bonus`}</span></div>
+    <span class="mdbar"><i style="width:${n / 8 * 100}%"></i></span>
+    <div class="shop">${t.items.map(([e, nm, r]) => { const tr = TREASURES.find(x => x.e === e), has = p.owned.includes(e), lock = !has && tLocked(p, tr);
+      return `<div class="item ${has ? 'own' : ''} ${lock ? 'locked' : ''}" style="border-color:${has ? RARITY[r].col : ''}"><span class="big">${lock ? '🔒' : e}</span><span class="tname">${lock ? '???' : esc(nm)}</span><span class="rar" style="color:${RARITY[r].col}">${RARITY[r].name}</span>
+        ${has ? '<span class="chip">Yours!</span>' : lock ? '<span class="mut" style="font-size:.8rem;text-align:center">Find the other 7 first</span>'
+          : `<button class="btn small ${p.coins >= tr.cost ? 'sun' : 'ghost'}" ${p.coins >= tr.cost ? '' : 'disabled'} data-a="${A(()=>buyTreasure(tr))}"><span class="coin"></span>${tr.cost}</button>`}</div>`; }).join('')}</div></div>`; }).join('')}`;
+}
 function vShop(){
   const p = me(), tab = view.tab || 'builds';
   const done = BUILDS.filter(b => buildDone(p, b)), started = BUILDS.filter(b => !buildDone(p, b) && partsOf(p, b.id).length);
-  const sports = SPORTS.filter(s => p.owned.includes(s[0])), treasures = SHOP.filter(s => p.owned.includes(s[0]));
+  const sports = SPORTS.filter(s => p.owned.includes(s[0])), treasures = TREASURES.filter(t => p.owned.includes(t.e)), setsDone = TSETS.filter(t => tsetDone(p, t));
   const buy = (e, c) => `<button class="btn small ${p.coins >= c ? 'sun' : 'ghost'}" ${p.coins >= c ? '' : 'disabled'} data-a="${A(()=>{ if (p.coins < c || p.owned.includes(e)) return; p.coins -= c; p.owned.push(e); save(); confetti(40); render(); })}"><span class="coin"></span>${c}</button>`;
   app.innerHTML = `${topbar(()=>go({name:'hub'}))}
   <h1>Treasure shop</h1>
   <div class="card troom"><h2>My trophy room</h2>
     ${done.length || started.length ? `<div class="tshelf">${done.concat(started).map(b => `<div class="tbuild ${buildDone(p,b)?'complete':''}">${buildSvg(p, b, 78)}<span>${esc(b.name)}${buildDone(p,b) ? ' 🏆' : ` (${partsOf(p,b.id).length}/${b.parts.length})`}</span></div>`).join('')}</div>` : ''}
     ${sports.length ? `<p class="mut" style="margin-top:6px">Sports gear</p><div class="shelf">${sports.map(s => `<span title="${esc(s[1])}">${s[0]}</span>`).join(' ')}</div>` : ''}
-    ${treasures.length ? `<p class="mut" style="margin-top:6px">Treasures</p><div class="shelf">${treasures.map(s => s[0]).join(' ')}</div>` : ''}
+    ${setsDone.length ? `<p class="mut" style="margin-top:6px">Collection badges</p><div class="tbadges">${setsDone.map(t => `<span class="tbadge" title="${esc(t.name)} complete"><b>${t.icon}</b>${esc(t.name)}</span>`).join('')}</div>` : ''}
+    ${treasures.length ? `<p class="mut" style="margin-top:6px">Treasures (${treasures.length} of ${TREASURES.length})</p><div class="shelf">${treasures.map(t => `<span title="${esc(t.n)}">${t.e}</span>`).join(' ')}</div>` : ''}
     ${!done.length && !started.length && !sports.length && !treasures.length ? '<p class="mut">Empty for now. Read stories to earn coins, then build your first trophy!</p>' : ''}
   </div>
   ${view.done ? `<p class="result">🏆 You finished the ${esc(BUILDS.find(b => b.id === view.done).name)}! +${BUILDS.find(b => b.id === view.done).bonus} bonus coins.</p>` : ''}
-  <div class="tabs">${[['builds','🤖 Build-a-Trophy'],['sports','⚽ Sports gear'],['treasures','💎 Treasures']].map(([k,l]) => `<button class="${tab===k?'on':''}" data-a="${A(()=>{ view.tab = k; view.done = null; render(); })}">${l}</button>`).join('')}</div>
+  <div class="tabs">${[['builds','🤖 Build-a-Trophy'],['sports','⚽ Sports gear'],['treasures','💎 Treasures']].map(([k,l]) => `<button class="${tab===k?'on':''}" data-a="${A(()=>{ view.tab = k; view.done = null; view.got = null; view.setDone = null; render(); })}">${l}</button>`).join('')}</div>
   ${tab === 'builds' ? `<p class="mut">Buy the parts one at a time. Finish a set to put it in your trophy room and win bonus coins!</p>
     <div class="builds">${BUILDS.map(b => { const have = partsOf(p, b.id), full = buildDone(p, b), left = b.parts.filter(pt => !have.includes(pt[0])).reduce((a,pt) => a + pt[2], 0);
       return `<div class="card bcard ${full?'complete':''}"><div class="bpic">${buildSvg(p, b, 120)}</div>
@@ -2010,8 +2064,7 @@ function vShop(){
           : `<button class="btn small ${p.coins >= pt[2] ? 'sun' : 'ghost'}" ${p.coins >= pt[2] ? '' : 'disabled'} data-a="${A(()=>buyPart(b, pt))}">${esc(pt[1])} · <span class="coin"></span>${pt[2]}</button>`).join('')}</div></div></div>`; }).join('')}</div>` : ''}
   ${tab === 'sports' ? `<div class="shop">${SPORTS.map(([e, n, c]) => `<div class="item ${p.owned.includes(e)?'own':''}"><span class="big">${e}</span><span class="mut" style="font-size:.85rem;text-align:center">${esc(n)}</span>
       ${p.owned.includes(e) ? '<span class="chip">Yours!</span>' : buy(e, c)}</div>`).join('')}</div>` : ''}
-  ${tab === 'treasures' ? `<div class="shop">${SHOP.map(([e, c]) => `<div class="item ${p.owned.includes(e)?'own':''}"><span class="big">${e}</span>
-      ${p.owned.includes(e) ? '<span class="chip">Yours!</span>' : buy(e, c)}</div>`).join('')}</div>` : ''}`;
+  ${tab === 'treasures' ? treasureTab(p) : ''}`;
 }
 
 
@@ -2110,7 +2163,8 @@ const REAL5 = ['harbor','journey','enormous','distance','gravity','mountain','fe
 const FAKE5 = ['blandor','frestic','plantor','grivel','stombler','crandle','trefful','snorpish','dulvent','prestow','vambric','torvish','flimber','scarnet','hobrent','pleckon','drustle','marvent','quandel','brimmet','sprolic','gentrow','clavish','yorbent','morplet','faltrum','drebble','splonder'];
 // This week's 3rd-grade spelling patterns from class (newsletter, week of Nov 16): r-controlled vowels in longer words.
 const SPELL3 = [
-  {p:'This week\'s spelling test word', w:['a-part-ment','com-part-ment','dis-card','for-tu-nate-ly','me-mor-i-al','part-ner-ship','port-a-ble','re-born','re-sort-ed','trans-port','un-harmed']},
+  {p:'This week\'s spelling test word', w:['cir-cu-late','dis-turb-ing','en-cir-cle','farm-work-er','per-fec-tion','pro-test-er','reg-is-ter','re-turned','stir-ring','sur-viv-al']},
+  {p:'Spelling test word (ar and or)', w:['a-part-ment','com-part-ment','dis-card','for-tu-nate-ly','me-mor-i-al','part-ner-ship','port-a-ble','re-born','re-sort-ed','trans-port','un-harmed']},
   {p:'r-controlled ar (as in car)', w:['gar-den','mar-ket','star-fish','car-toon','par-ty','far-mer','har-bor','tar-get','mar-ble','part-ner','car-pet','ar-tist','yard-stick','sharp-en','dark-ness','a-part-ment']},
   {p:'r-controlled or (as in fork)', w:['for-est','mor-ning','stor-my','cor-ner','or-bit','for-get','hor-net','or-der','short-stop','tor-na-do','pop-corn','for-ty','nor-mal','re-port','sup-port','or-ches-tra']}];
 REAL3.push(...SPELL3.flatMap(x => x.w.map(w => w.replace(/-/g,''))));
@@ -7543,7 +7597,7 @@ const MATH_ON = true;
 const MATH_UNITS = {
   3: [{id:'g3u1', name:'The data cycle', from:'08-15'}, {id:'g3u2', name:'Place value, adding and subtracting', from:'09-04'},
       {id:'g3u3', name:'Multiplication and division, part 1', from:'10-05'}, {id:'g3u4', name:'Geometry: polygons', from:'11-02'},
-      {id:'g3u5', name:'Multiplication and division, part 2', from:'12-07', exp:true}, {id:'g3u6', name:'Fractions', from:'01-19', exp:true},
+      {id:'g3u6', name:'Fractions, part 1', from:'11-30'}, {id:'g3u5', name:'Multiplication and division, part 2', from:'01-19', exp:true},
       {id:'g3u8', name:'Time, money and measurement', from:'04-12', exp:true}],
   5: [{id:'g5u1', name:'Data and statistics', from:'08-15'}, {id:'g5u2', name:'Integers and inequalities', from:'09-09'},
       {id:'g5u3', name:'Ratios and rational numbers', from:'09-28'}, {id:'g5u4', name:'Coordinate plane and congruence', from:'10-14'},
@@ -7737,10 +7791,10 @@ function mathPlan(p, kind){
 // ---- What is coming up at school, from the teachers' weekly newsletters ----
 // Refresh this from each week's newsletters: dates, what the class is learning, and what to practise for each test.
 const SCHOOL = {
-  3: {from:'Mrs. Malone and Ms. Merani, week of Nov 23',
+  3: {from:'Mrs. Malone, week of Nov 30',
       teachers:{malone:{name:'Mrs. Malone', lib:4}, merani:{name:'Ms. Merani', lib:3}},
-      learn:[['🔢', 'Math', 'Unit 4 Geometry: polygons with 3 to 8 sides, combining and cutting shapes'], ['📚', 'Reading', 'Unit 3: Government for the People (helping others, voting rights)'],
-             ['✏️', 'Spelling', 'r-controlled vowels: ar (garden) and or (forest)'], ['💧', 'Science', 'The water cycle and keeping water clean']],
+      learn:[['🔢', 'Math', 'Unit 5 Fractions, part 1: halves to tenths, comparing, breaking fractions apart, fractions bigger than 1 and mixed numbers'], ['📚', 'Reading', 'Unit 3: Government for the People (why do people take part in government?)'],
+             ['✏️', 'Spelling', 'r-controlled vowels: er (her), ir (bird) and ur (fur)'], ['🌍', 'Social studies', 'World geography: the 7 continents and 5 oceans'], ['💧', 'Science', 'Finishing the water cycle']],
       events:[{d:'2026-11-19', ic:'📸', t:'Picture make-up day'},
               {d:'2026-11-23', ic:'📐', t:'Math test: Unit 4 Geometry', about:'Study guide: polygons vs. nonpolygons, naming shapes by their sides (quadrilateral, pentagon, hexagon, octagon), lines, rays and line segments, congruent shapes, cutting and combining shapes.', math:['g3.polygons', 'g3.quads', 'g3.composepoly', 'g3.geovocab', 'g3.polyfacts', 'g3.geovocab'], prep:'Practise for the geometry test'},
               {d:'2026-12-01', when:'After Thanksgiving break', ic:'✏️', t:'Spelling test: r-controlled ar and or words', spell:true, prep:'Practise the spelling words'},
@@ -7750,8 +7804,10 @@ const SCHOOL = {
               {d:'2026-11-24', ic:'🧱', t:'Field trip: LEGO Discovery Center', about:'Bus leaves at 9:30, back at 1:30. Eat a good breakfast, bring lunch if you did not order one, wear comfy shoes. It is also Pajama Day (optional, just be field-trip ready). No money needed.'},
               {d:'2026-11-25', ic:'🦃', t:'Thanksgiving break, no school (Nov 25–27)'},
               {d:'2026-11-30', ic:'📚', t:'Book Fair all week (Nov 30–Dec 4)', about:'Glow Spirit Week: Mon yellow and sunglasses, Tue tie-dye, Wed green (3rd grade color), Thu neon, Fri pajamas.'},
+              {d:'2026-12-04', when:'Later this week', ic:'✏️', t:'Spelling test: er, ir and ur words', spell:'erirur', prep:'Practise the spelling words'},
+              {d:'2026-12-07', ic:'📝', t:'Homework due: November Spiral #7–8 and reading log', math:'hw', prep:'Practise like the homework'},
               {d:'2026-12-01', ic:'🎯', t:'MAP Math test', math:'review', prep:'Mixed review for MAP'},
-              {d:'2026-12-02', ic:'🕐', t:'Early release: school ends at 1:05'},
+              {d:'2026-12-02', ic:'🕐', t:'Early release: school ends at 1:05', about:'Know how you are getting home today.'},
               {d:'2026-12-03', ic:'✨', t:'Literacy Glow Night and Book Fair, 6–8 PM'},
               {d:'2026-12-09', ic:'📖', t:'i-Ready Reading test', info:true, prep:'Practise with Info Lab'},
               {d:'2026-12-22', ic:'❄️', t:'Winter break, no school (Dec 22–Jan 1)'}]},
@@ -7787,11 +7843,12 @@ function schoolUpcoming(p, days){ const S2 = schoolOf(p); if (!S2) return [];
   return ev.filter(e => { const n = daysTo(e.d); return n >= 0 && n <= (days || 21); }).sort((a, b) => a.d.localeCompare(b.d)); }
 // a practice run aimed at one test: the test's skills, weakest first, eight problems
 function schoolPrep(p, e){
-  if (e.spell){ go({name:'spell'}); return; }
+  if (e.spell){ go({name:'spell', list: e.spell === true ? 'aror' : e.spell}); return; }
   if (e.info){ const set = infoSet(p), done = p.infoDone || {}, ids = Array.isArray(e.info) ? e.info : null;
     const a = ids ? ids.map(id => set.find(x => x.id === id)).filter(Boolean).find(x => !done[x.id]) || set.find(x => x.id === ids[0]) : null;
     go(a ? {name:'info', id:a.id} : {name:'infolab'}); return; }
   if (!e.math) return;
+  if (e.math === 'hw'){ loadMath(p).then(() => mathStart(p, mathPlan(p, 'hw'), 'Homework spiral', 'mhw')).catch(() => alertBox('Math could not load. Check the internet connection and try again.')); return; }
   loadMath(p).then(() => { const st = mathState(p).stat, acc = k => { const s2 = st[k]; return s2 && s2[1] ? s2[0] / s2[1] : .5; };
     let ks = e.math === 'review' ? mathUnits(p).slice(0, mathUnits(p).indexOf(mathUnitNow(p)) + 1).flatMap(u => mathSkillsOf(p, u.id)) : e.math.filter(k => window.MathSkills[k]);
     ks = ks.slice().sort((a, b) => acc(a) - acc(b)); const run = [...Array(12)].map((_, i) => ks[i % ks.length]).sort(() => Math.random() - .5);
@@ -7809,17 +7866,28 @@ function schoolCard(p, mathOnly){
 }
 // ---- Spelling test practice: hear the word, type it, fix it ----
 // Words from this week's class list, with a sentence each. The iPad's own voice says them (works offline).
-const SPELL_WEEK = {from:'2026-11-16', words:[['apartment','We live in an apartment on the third floor.'],['compartment','Put your pencil in the small compartment of your backpack.'],
+const SPELL_ARS = {from:'2026-11-16', words:[['apartment','We live in an apartment on the third floor.'],['compartment','Put your pencil in the small compartment of your backpack.'],
   ['discard','Discard the trash in the bin.'],['fortunately','Fortunately, the rain stopped before the game.'],['memorial','We visited the memorial for the soldiers.'],
   ['partnership','The two classes formed a partnership to clean the park.'],['portable','A portable speaker is easy to carry.'],['reborn','The old garden was reborn in the spring.'],
   ['resorted','When the bus was late, we resorted to walking.'],['transport','Trucks transport food to the store.'],['unharmed','The kitten was found unharmed.']]};
+// Week of Nov 30 (Mrs. Malone's newsletter #15): r-controlled er, ir and ur in longer words.
+const SPELL_ERS = {from:'2026-11-30', words:[['circulate','Fans circulate the air in a hot room.'],['disturbing','Please stop disturbing your sister while she reads.'],
+  ['encircle','The children encircle the tree and hold hands.'],['farmworker','The farmworker picked strawberries all morning.'],['perfection','She practised the song until it was perfection.'],
+  ['protester','A protester held up a sign for fair pay.'],['register','You must register before you can vote.'],['returned','He returned the library book on Thursday.'],
+  ['stirring','Dad is stirring the soup on the stove.'],['survival','Water is needed for survival in the desert.']]};
+const SPELL_LISTS = {
+  aror:{list:SPELL_ARS, rc:/(ar|or)/, about:'r-controlled <b>ar</b> (like car) and <b>or</b> (like fork)', chunks:['a-part-ment','com-part-ment','dis-card','for-tu-nate-ly','me-mor-i-al','part-ner-ship','port-a-ble','re-born','re-sort-ed','trans-port','un-harmed']},
+  erirur:{list:SPELL_ERS, rc:/(er|ir|ur)/, about:'r-controlled <b>er</b> (like her), <b>ir</b> (like bird) and <b>ur</b> (like fur)', chunks:['cir-cu-late','dis-turb-ing','en-cir-cle','farm-work-er','per-fec-tion','pro-test-er','reg-is-ter','re-turned','stir-ring','sur-viv-al']}};
+// the list to practise: the one asked for, else the next spelling test on the calendar, else this week's
+function spellListNow(p){ const e = p && typeof SCHOOL !== 'undefined' ? schoolUpcoming(p, 14).find(x => x.spell) : null; return e ? (e.spell === true ? 'aror' : e.spell) : 'erirur'; }
+
 function sayIt(t, slow){ try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = slow ? .6 : .85; speechSynthesis.cancel(); speechSynthesis.speak(u); return true; } catch (e) { return false; } }
 const canSay = () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
-function spellChunks(w){ const m = SPELL3[0].w.find(x => x.replace(/-/g, '') === w); return (m || w).split('-'); }
+function spellChunks(w){ const m = Object.values(SPELL_LISTS).flatMap(l => l.chunks).concat(...SPELL3.map(g => g.w)).find(x => x.replace(/-/g, '') === w); return (m || w).split('-'); }
 // the ar / or part of each chunk, highlighted
-function spellMark(w){ return spellChunks(w).map(c => esc(c).replace(/(ar|or)/, '<b class="rc">$1</b>')).join('<span class="dot">·</span>'); }
+function spellMark(w){ const L = SPELL_LISTS[(view && view.list) || 'erirur'] || SPELL_LISTS.erirur; return spellChunks(w).map(c => esc(c).replace(L.rc, '<b class="rc">$1</b>')).join('<span class="dot">·</span>'); }
 function vSpell(){
-  const p = me(); let v = view;
+  const p = me(); let v = view; if (!v.list) v.list = spellListNow(p); const SPELL_WEEK = SPELL_LISTS[v.list].list;
   if (!v.q){ const ws = SPELL_WEEK.words.map(x => x[0]); v.q = shuffle(ws); v.first = {}; v.miss = []; v.i = 0; v.state = 'ask'; v.t0 = Date.now(); }
   const w = v.q[v.i], sent = (SPELL_WEEK.words.find(x => x[0] === w) || [])[1] || '';
   if (!w){ // finished
@@ -7830,14 +7898,14 @@ function vSpell(){
     app.innerHTML = `${topbar(()=>go({name:'hub'}))}<div class="card" style="display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center">
       <span class="big-emoji">${right === total ? '🏆' : '✏️'}</span><h1>${right} of ${total} on the first try</h1>
       ${missed.length ? `<p>Practise these again:</p><div class="spellmiss">${missed.map(m => `<span>${spellMark(m)}</span>`).join('')}</div>` : '<p>Every word right the first time. You are ready for the test!</p>'}
-      <div class="row"><button class="btn sun" data-a="${A(()=>go({name:'spell'}))}">Practise again</button><button class="btn ghost" data-a="${A(()=>go({name:'hub'}))}">Done</button></div></div>`;
+      <div class="row"><button class="btn sun" data-a="${A(()=>go({name:'spell', list:v.list}))}">Practise again</button><button class="btn ghost" data-a="${A(()=>go({name:'hub'}))}">Done</button></div></div>`;
     return;
   }
   const speak = !canSay() ? '' : `<div class="row" style="justify-content:center;gap:10px"><button class="btn sun" data-a="${A(()=>sayIt(w))}">🔊 Hear the word</button><button class="btn ghost" data-a="${A(()=>sayIt(w + '. ' + sent + ' ' + w + '.'))}">💬 In a sentence</button><button class="btn ghost" data-a="${A(()=>sayIt(w, true))}">🐢 Slowly</button></div>`;
   const peek = !canSay() && v.state === 'ask' ? `<p class="spellpeek" id="spPeek">${esc(w)}</p><p class="mut">Look at the word, then it hides. Spell it from memory.</p>` : '';
   app.innerHTML = `${topbar(()=>go({name:'hub'}))}
   <div class="row spread"><h1>✏️ Spelling practice</h1><span class="chip">Word ${Math.min(v.i + 1, v.q.length)} of ${v.q.length}</span></div>
-  <p class="mut">This week's class words: r-controlled <b>ar</b> (like car) and <b>or</b> (like fork).</p>
+  <p class="mut">Class words: ${SPELL_LISTS[v.list].about}. ${Object.keys(SPELL_LISTS).filter(k => k !== v.list).map(k => `<button class="linkbtn" data-a="${A(()=>go({name:'spell', list:k}))}">Practise the ${k === 'aror' ? 'ar/or' : 'er/ir/ur'} words instead</button>`).join('')}</p>
   <div class="card" style="display:flex;flex-direction:column;gap:14px">
     ${speak}${peek}
     ${v.state === 'ask' || v.state === 'again' ? `<input id="spIn" class="spellin" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${v.state === 'again' ? 'Type it again, the right way' : 'Type the word'}">
