@@ -1298,7 +1298,7 @@ function holidaySync(){ const on = isHoliday(); document.documentElement.classLi
     sn.innerHTML = [...Array(28)].map((_, i) => `<i style="left:${(i * 37) % 100}%;animation-duration:${9 + (i * 7) % 11}s;animation-delay:-${(i * 13) % 17}s;font-size:${10 + (i * 5) % 14}px">❄</i>`).join('');
     document.body.appendChild(sn); }
   if (!on && sn) sn.remove(); }
-// ---- Advent calendar: one door a day, Dec 1 to Dec 25. Today's door opens once today's reading (the daily 20 minutes) is done.
+// ---- Advent calendar: one door a day, Dec 1 to Dec 25. Today's door can be opened any time that day (Brad: "just daily opening").
 // A door you missed stays shut (that is how advent calendars work), but every door has a surprise: coins, a game ticket,
 // or a Christmas Village treasure. Dec 24 and 25 are the big ones.
 const ADVENT_SPOTS = [7,18,3,22,11,1,15,24,9,20,5,13,2,17,25,8,21,12,4,19,10,23,14,6,16];
@@ -1313,7 +1313,7 @@ function adventPrize(day, p){
 function adventDay(){ const t = today(); return t.slice(5, 7) === '12' ? +t.slice(8) : 0; }
 function adventOpen(p){
   const day = adventDay(); p.advent = p.advent || {}; const y = today().slice(0, 4), key = y + '-' + day;
-  if (!day || day > 25 || p.advent[key] || readToday(p) < BREAK_ALOUD) return;
+  if (!day || day > 25 || p.advent[key]) return;
   const pr = adventPrize(day, p); let txt = pr.txt;
   if (pr.k === 'tre'){ if (!p.owned.includes(pr.e)) p.owned.push(pr.e); const t = TREASURES.find(x => x.e === pr.e); txt = txt || `A treasure for your Christmas Village: ${t ? t.n : pr.e}!`;
     const set = TSETS.find(x => x.id === 'xmas'); if (tsetDone(p, set) && !(p.tsets || {}).xmas){ p.tsets = p.tsets || {}; p.tsets.xmas = today(); pr.coins = (pr.coins || 0) + set.bonus; txt += ` Christmas Village complete! +${set.bonus} bonus coins.`; } }
@@ -1324,8 +1324,8 @@ function adventOpen(p){
 }
 function adventCard(p){
   if (!isHoliday() || !p || isParent(p) || today().slice(5, 7) !== '12') return '';
-  const day = adventDay(), y = today().slice(0, 4), A2 = p.advent || {}, ready = readToday(p) >= BREAK_ALOUD, m = view.advMsg;
-  return `<div class="card advent"><div class="row spread"><h2>🗓️ Advent calendar</h2><span class="mut">${day <= 25 ? (A2[y + '-' + day] ? 'Today’s door is open. Come back tomorrow!' : ready ? '✨ Today’s door is ready. Tap it!' : `Read ${Math.ceil(BREAK_ALOUD - readToday(p))} more minutes to open today's door`) : 'Merry Christmas!'}</span></div>
+  const day = adventDay(), y = today().slice(0, 4), A2 = p.advent || {}, ready = true, m = view.advMsg;
+  return `<div class="card advent"><div class="row spread"><h2>🗓️ Advent calendar</h2><span class="mut">${day <= 25 ? (A2[y + '-' + day] ? 'Today’s door is open. Come back tomorrow!' : '✨ Today’s door is ready. Tap it!') : 'Merry Christmas!'}</span></div>
     ${m ? `<div class="advmsg"><span class="big">${m.e}</span><div><b>Door ${m.day}:</b> ${esc(m.txt)}</div></div>` : ''}
     <div class="advgrid">${ADVENT_SPOTS.map(d => { const got = A2[y + '-' + d], now = d === day, past = d < day;
       const cls = got ? 'open' : now ? (ready ? 'now ready' : 'now') : past ? 'missed' : 'shut';
