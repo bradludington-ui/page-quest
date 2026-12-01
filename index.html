@@ -170,6 +170,18 @@ html.xmas .topbar::before{content:'';position:absolute;left:0;right:0;top:0;heig
 @keyframes xfall{to{transform:translate(30px,110vh) rotate(200deg)}}
 html.xcalm #snow{display:none}
 @media (prefers-reduced-motion:reduce){#snow{display:none}html.xmas .topbar::before{animation:none}}
+.advent h2{margin:0}.advgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;margin-top:10px}
+.adoor{aspect-ratio:1;border-radius:14px;border:2px solid #2f5d3a;background:linear-gradient(160deg,#1f7a3f,#155c2e);color:#fff;font-family:var(--display);font-size:1.4rem;font-weight:800;position:relative;cursor:default;box-shadow:inset 0 0 0 4px rgba(255,255,255,.12)}
+.adoor:nth-child(3n){background:linear-gradient(160deg,#c8243a,#951a2b);border-color:#7a1422}.adoor:nth-child(4n){background:linear-gradient(160deg,#d89b11,#a8740a);border-color:#8a5f06}
+.adoor::after{content:'';position:absolute;right:6px;top:50%;width:5px;height:5px;border-radius:50%;background:#ffe9a3;transform:translateY(-50%)}
+.adoor.shut{opacity:.9}.adoor.missed{opacity:.35;filter:grayscale(.6)}.adoor.now{outline:3px dashed #f2b705;outline-offset:2px}
+.adoor.ready{cursor:pointer;animation:xpulse 1.1s ease-in-out infinite}.adoor.open{background:#fff8e6;border-color:#e9a614;color:var(--ink)}.adoor.open::after{display:none}
+.aprize{font-size:1.8rem}@keyframes xpulse{50%{transform:scale(1.08) rotate(-2deg);box-shadow:0 0 0 6px rgba(242,183,5,.35)}}
+.advmsg{display:flex;align-items:center;gap:12px;background:#fff8e6;border:2px solid #e9a614;border-radius:14px;padding:10px 14px;margin-top:10px}.advmsg .big{font-size:2.4rem}
+html.xmas .avatar{position:relative;overflow:visible}
+html.xmas .avatar::after{content:'';position:absolute;width:62%;height:62%;left:22%;top:-34%;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M10 44 C12 18 34 6 50 14 C58 18 58 28 54 34 C42 30 24 34 10 44Z' fill='%23d42a35' stroke='%23651017' stroke-width='2'/%3E%3Ccircle cx='54' cy='36' r='7' fill='%23fff' stroke='%23999' stroke-width='1.5'/%3E%3Cpath d='M4 46 C14 34 38 30 58 38 L56 48 C38 42 18 44 8 56Z' fill='%23fff' stroke='%23999' stroke-width='1.5'/%3E%3C/svg%3E") center/contain no-repeat;transform:rotate(-12deg)}
+html.xmas .card.mydaycard, html.xmas .card.quest{border-image:none}
+@media (prefers-reduced-motion:reduce){.adoor.ready{animation:none}}
 .shelf{display:flex;flex-wrap:wrap;gap:6px;font-size:2rem;min-height:48px;padding:10px;border-radius:16px;background:var(--soft)}
 
 /* celebrate */
@@ -471,7 +483,7 @@ body.scopen{overflow:hidden}.scbtn{width:100%;background:var(--panel);color:var(
 </head>
 <body>
 <canvas id="fx"></canvas>
-<script src="cheer.js?v=3" defer onload="if (typeof view !== 'undefined' && view && view.name === 'mystats') render()"></script>
+<script src="cheer.js?v=4" defer onload="if (typeof view !== 'undefined' && view && view.name === 'mystats') render()"></script>
 <div id="app"><p class="mut">Loading Page Quest…</p></div>
 
 <script>
@@ -1094,7 +1106,9 @@ const TSETS = [
   {id:'sky', name:'Wild Weather', icon:'🌈', bonus:200, items:[['☀️','Sunshine','c'],['❄️','Snowflake','c'],['⚡','Lightning','c'],['🪁','Kite','c'],['🌪️','Tornado','r'],['🌠','Shooting star','r'],['🌈','Rainbow','e'],['🌞','Golden sun','l']]},
   {id:'band', name:'Rock Band', icon:'🎸', bonus:200, items:[['🥁','Drum','c'],['🎺','Trumpet','c'],['🎻','Violin','c'],['🪇','Maracas','c'],['🎹','Keyboard','r'],['🎧','Headphones','r'],['🎤','Microphone','e'],['🎸','Electric guitar','l']]},
   {id:'sweets', name:'Sweet Shop', icon:'🧁', bonus:200, items:[['🍬','Candy','c'],['🍪','Cookie','c'],['🍭','Lollipop','c'],['🍩','Donut','c'],['🍫','Chocolate bar','r'],['🍦','Ice cream','r'],['🧁','Cupcake','e'],['🎂','Birthday cake','l']]},
-  {id:'lab', name:"Inventor's Lab", icon:'🔬', bonus:250, items:[['🧲','Magnet','c'],['⚙️','Gear','c'],['🧪','Test tube','c'],['💡','Bright idea','c'],['🔭','Telescope','r'],['🧬','DNA','r'],['🔬','Microscope','e'],['🤖','Robot','l']]}
+  {id:'lab', name:"Inventor's Lab", icon:'🔬', bonus:250, items:[['🧲','Magnet','c'],['⚙️','Gear','c'],['🧪','Test tube','c'],['💡','Bright idea','c'],['🔭','Telescope','r'],['🧬','DNA','r'],['🔬','Microscope','e'],['🤖','Robot','l']]},
+  // only for sale in the holiday season (Dec 1 to Jan 2); the advent calendar gives its pieces away too. Kept forever once found.
+  {id:'xmas', name:'Christmas Village', icon:'🎄', bonus:300, season:true, items:[['🔔','Silver bell','c'],['🕯️','Candle','c'],['🧦','Stocking','c'],['🎀','Big bow','c'],['⛄','Snowman','r'],['🛷','Sled','r'],['🎅','Santa','e'],['🎄','Christmas tree','l']]}
 ];
 const TREASURES = TSETS.flatMap(t => t.items.map(([e, n, r]) => ({e, n, r, set:t.id, cost:RARITY[r].cost})));
 
@@ -1276,7 +1290,7 @@ function vaultDue(){ const p = me(), t = today(); return p.vault.filter(v => { i
 // ---------- The holiday season (Dec 1 to Jan 2): Christmas look, holiday stories first, a countdown on the home screen ----------
 // It switches itself on and off by the date, so nothing has to be changed by hand after New Year's.
 function isHoliday(d){ const md = (d || today()).slice(5); return md >= '12-01' || md <= '01-02'; }
-function holidaySync(){ const on = isHoliday(); document.documentElement.classList.toggle('xmas', on);
+function holidaySync(){ const on = isHoliday(); document.documentElement.classList.toggle('xmas', on); if (window.Cheer) window.Cheer.xmas = on;
   // no falling snow while reading or doing math: it would pull eyes off the words
   document.documentElement.classList.toggle('xcalm', ['read', 'gym', 'info', 'book', 'checkin', 'checkpoint', 'spell', 'mathplay', 'seq', 'sum', 'focus'].includes(view && view.name));
   let sn = document.getElementById('snow');
@@ -1284,6 +1298,43 @@ function holidaySync(){ const on = isHoliday(); document.documentElement.classLi
     sn.innerHTML = [...Array(28)].map((_, i) => `<i style="left:${(i * 37) % 100}%;animation-duration:${9 + (i * 7) % 11}s;animation-delay:-${(i * 13) % 17}s;font-size:${10 + (i * 5) % 14}px">❄</i>`).join('');
     document.body.appendChild(sn); }
   if (!on && sn) sn.remove(); }
+// ---- Advent calendar: one door a day, Dec 1 to Dec 25. Today's door opens once today's reading (the daily 20 minutes) is done.
+// A door you missed stays shut (that is how advent calendars work), but every door has a surprise: coins, a game ticket,
+// or a Christmas Village treasure. Dec 24 and 25 are the big ones.
+const ADVENT_SPOTS = [7,18,3,22,11,1,15,24,9,20,5,13,2,17,25,8,21,12,4,19,10,23,14,6,16];
+function adventPrize(day, p){
+  const village = TSETS.find(t => t.id === 'xmas').items.map(i => i[0]).filter(e => !p.owned.includes(e) && e !== '🎄');
+  if (day === 25) return {k:'tre', e:'🎄', coins:100, txt:'The Christmas tree, the legendary treasure, and 100 coins!'};
+  if (day === 24) return {k:'big', coins:75, tix:2, txt:'75 coins and 2 game tickets!'};
+  if (day % 4 === 0 && village.length) return {k:'tre', e:village[0], txt:''};
+  if (day % 5 === 0) return {k:'tix', tix:1, coins:10, txt:'A game ticket and 10 coins!'};
+  return {k:'coins', coins:15 + (day * 7) % 21, txt:''};
+}
+function adventDay(){ const t = today(); return t.slice(5, 7) === '12' ? +t.slice(8) : 0; }
+function adventOpen(p){
+  const day = adventDay(); p.advent = p.advent || {}; const y = today().slice(0, 4), key = y + '-' + day;
+  if (!day || day > 25 || p.advent[key] || readToday(p) < BREAK_ALOUD) return;
+  const pr = adventPrize(day, p); let txt = pr.txt;
+  if (pr.k === 'tre'){ if (!p.owned.includes(pr.e)) p.owned.push(pr.e); const t = TREASURES.find(x => x.e === pr.e); txt = txt || `A treasure for your Christmas Village: ${t ? t.n : pr.e}!`;
+    const set = TSETS.find(x => x.id === 'xmas'); if (tsetDone(p, set) && !(p.tsets || {}).xmas){ p.tsets = p.tsets || {}; p.tsets.xmas = today(); pr.coins = (pr.coins || 0) + set.bonus; txt += ` Christmas Village complete! +${set.bonus} bonus coins.`; } }
+  if (pr.tix){ tix(p); p.tickets += pr.tix; }
+  if (pr.coins){ p.coins += pr.coins; p.xp += pr.coins; if (!txt) txt = `${pr.coins} coins!`; }
+  p.advent[key] = {e: pr.e || (pr.tix ? '🎟️' : '🪙'), txt}; save(); jingle(); confetti(70);
+  view.advMsg = {day, txt, e: p.advent[key].e}; render();
+}
+function adventCard(p){
+  if (!isHoliday() || !p || isParent(p) || today().slice(5, 7) !== '12') return '';
+  const day = adventDay(), y = today().slice(0, 4), A2 = p.advent || {}, ready = readToday(p) >= BREAK_ALOUD, m = view.advMsg;
+  return `<div class="card advent"><div class="row spread"><h2>🗓️ Advent calendar</h2><span class="mut">${day <= 25 ? (A2[y + '-' + day] ? 'Today’s door is open. Come back tomorrow!' : ready ? '✨ Today’s door is ready. Tap it!' : `Read ${Math.ceil(BREAK_ALOUD - readToday(p))} more minutes to open today's door`) : 'Merry Christmas!'}</span></div>
+    ${m ? `<div class="advmsg"><span class="big">${m.e}</span><div><b>Door ${m.day}:</b> ${esc(m.txt)}</div></div>` : ''}
+    <div class="advgrid">${ADVENT_SPOTS.map(d => { const got = A2[y + '-' + d], now = d === day, past = d < day;
+      const cls = got ? 'open' : now ? (ready ? 'now ready' : 'now') : past ? 'missed' : 'shut';
+      return `<button class="adoor ${cls}" ${now && !got && ready ? `data-a="${A(()=>adventOpen(p))}"` : 'disabled'} aria-label="Door ${d}${got ? ', opened' : ''}">${got ? `<span class="aprize">${got.e}</span>` : `<span class="anum">${d}</span>`}</button>`; }).join('')}</div></div>`;
+}
+// three bell notes from the Web Audio clock (no sound files needed)
+function jingle(){ try { const C = window.__ac || (window.__ac = new (window.AudioContext || window.webkitAudioContext)()); const t0 = C.currentTime;
+  [[1318.5, 0], [1568, .12], [2093, .24], [1568, .42], [2093, .54]].forEach(([f, d]) => { const o = C.createOscillator(), g = C.createGain(); o.type = 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t0 + d); g.gain.linearRampToValueAtTime(.18, t0 + d + .01); g.gain.exponentialRampToValueAtTime(.001, t0 + d + .5); o.connect(g).connect(C.destination); o.start(t0 + d); o.stop(t0 + d + .55); }); } catch (e) {} }
 function holidayBanner(p, math){
   if (!isHoliday() || !p || isParent(p)) return '';
   const t = new Date(today() + 'T12:00'), y = t.getMonth() === 11 ? t.getFullYear() : t.getFullYear() - 1, xmas = new Date(y + '-12-25T12:00'), ny = new Date((y + 1) + '-01-01T12:00');
@@ -1301,6 +1352,7 @@ function vHub(){
   ${holidayBanner(p)}
   ${subjectSwitch(p)}
   ${isParent(p) ? parentCard() : myDayCard(p, 'read')}
+  ${adventCard(p)}
   <div class="card quest">
     <div class="row spread"><div style="min-width:0"><h2>🏅 Bonus quest</h2><p class="mut">${qdone === qi.length ? '🎉 All done today! Bonus ticket and 20 coins earned.' : `Extra, not required: finish all ${qi.length} for a bonus ticket and 20 coins. ${qdone} of ${qi.length} done.`}</p></div></div>
     ${isParent(p) ? `<div class="aloudline ${breakOpen(p) ? 'open' : ''}"><span>📖 Reading today: <b>${Math.floor(readToday(p))} of ${BREAK_ALOUD} min</b></span>${breakOpen(p) ? '<span>🎉 Brain Break open!</span>' : `<span class="mut">${!MATH_ON || mathToday(p) >= MATH_GOAL ? 'opens Brain Break' : 'plus ' + MATH_GOAL + ' min of math opens Brain Break'}</span>`}<div class="abar"><i style="width:${Math.min(100, readToday(p)/BREAK_ALOUD*100)}%"></i></div></div>` : ''}
@@ -2079,16 +2131,17 @@ function buyTreasure(t, how){
 }
 // Mystery egg: a surprise common, rare or epic treasure you do not have yet (never a legendary: those are earned by finishing a set)
 const EGG_COST = 100;
-function eggPool(p){ return TREASURES.filter(t => t.r !== 'l' && !p.owned.includes(t.e)); }
+function eggPool(p){ return TREASURES.filter(t => t.r !== 'l' && !p.owned.includes(t.e) && (t.set !== 'xmas' || isHoliday())); }
 function openEgg(){ const p = me(), pool = eggPool(p); if (!pool.length || p.coins < EGG_COST) return;
   const w = {c:6, r:3, e:1}, bag = pool.flatMap(t => Array(w[t.r]).fill(t)); buyTreasure(bag[Math.floor(Math.random() * bag.length)], 'egg'); }
+function tsetShown(p, t){ return !t.season || isHoliday() || t.items.some(i => p.owned.includes(i[0])); }
 function treasureTab(p){
   const own = TREASURES.filter(t => p.owned.includes(t.e)).length, pool = eggPool(p), g = view.got, sd = view.setDone && TSETS.find(t => t.id === view.setDone);
   return `${g ? `<div class="card tgot" style="border-color:${RARITY[g.r].col}"><span class="big">${g.e}</span><div><b>${g.how === 'egg' ? 'The mystery egg hatched: ' : 'You got '}${esc(g.n)}!</b><span class="rar" style="color:${RARITY[g.r].col}">${RARITY[g.r].name}</span>${sd ? `<p>🏆 ${esc(sd.name)} complete! +${sd.bonus} bonus coins.</p>` : ''}</div></div>` : ''}
   <div class="card tegg"><span class="big">🥚</span><div style="flex:1;min-width:0"><b>Mystery egg</b><p class="mut" style="margin:2px 0 0">Hatches a surprise treasure you don't have yet. Could be rare or even epic!</p></div>
     ${pool.length ? `<button class="btn ${p.coins >= EGG_COST ? 'sun' : 'ghost'}" ${p.coins >= EGG_COST ? '' : 'disabled'} data-a="${A(openEgg)}"><span class="coin"></span>${EGG_COST}</button>` : '<span class="chip">All hatched!</span>'}</div>
   <p class="mut">${own} of ${TREASURES.length} treasures found · ${TSETS.filter(t => tsetDone(p, t)).length} of ${TSETS.length} collections complete. Finish a collection for a bonus and a badge. Each <b style="color:${RARITY.l.col}">Legendary</b> treasure unlocks when you find the other seven in its collection.</p>
-  ${TSETS.map(t => { const n = t.items.filter(i => p.owned.includes(i[0])).length, done = n === 8;
+  ${TSETS.filter(t => tsetShown(p, t)).sort((a, b) => (b.season && isHoliday() ? 1 : 0) - (a.season && isHoliday() ? 1 : 0)).map(t => { const n = t.items.filter(i => p.owned.includes(i[0])).length, done = n === 8;
     return `<div class="card tset ${done ? 'complete' : ''}"><div class="row spread"><h3>${t.icon} ${esc(t.name)}</h3><span class="chip">${done ? '🏆 Complete' : `${n} of 8 · +${t.bonus} bonus`}</span></div>
     <span class="mdbar"><i style="width:${n / 8 * 100}%"></i></span>
     <div class="shop">${t.items.map(([e, nm, r]) => { const tr = TREASURES.find(x => x.e === e), has = p.owned.includes(e), lock = !has && tLocked(p, tr);
@@ -2587,7 +2640,7 @@ const fx = document.getElementById('fx'), ctx = fx.getContext('2d'); let parts =
 function confetti(n){
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   fx.width = innerWidth; fx.height = innerHeight;
-  const cols = ['#f4b324','#2a5bd7','#1c8f5a','#e2553a','#9b6bff'];
+  const cols = document.documentElement.classList.contains('xmas') ? ['#d42a35','#1c9a4a','#f2b705','#ffffff','#e2232f','#0f7a3a'] : ['#f4b324','#2a5bd7','#1c8f5a','#e2553a','#9b6bff'];
   for (let i=0;i<n;i++) parts.push({x:innerWidth/2, y:innerHeight*0.45, vx:(Math.random()-.5)*12, vy:-Math.random()*12-4, r:4+Math.random()*5, c:cols[i%cols.length], life:70+Math.random()*30});
   if (!fxOn){ fxOn = true; requestAnimationFrame(tick); }
 }

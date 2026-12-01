@@ -156,6 +156,14 @@ Kid.prototype.drawHead = function(){
   else { P.shape(hc, hairs[L.style]); P.detail({d:'M-16,-22 C-8,-28 5,-28 15,-23', stroke: hl, 'stroke-width':2.8, fill:'none', 'stroke-linecap':'round'});
     P.detail({d:'M-22,-8 C-20,-16 -14,-20 -8,-22', stroke: hl, 'stroke-width':2, fill:'none', 'stroke-linecap':'round', opacity:.7}); }
   if (L.style === 'pony') P.shape(L.kit, circ(-17, -11, 4.6));
+  // Christmas season: every kid in a scene wears a Santa hat (the app turns this on from Dec 1 to Jan 2)
+  if (window.Cheer && window.Cheer.xmas){
+    P.detail({d:'M-25,-14 C-24,-40 -4,-52 14,-44 C22,-40 24,-30 22,-22 C8,-30 -10,-28 -25,-14 Z', fill:'#d42a35', stroke: OUT, 'stroke-width':1.6, 'stroke-linejoin':'round'});
+    P.detail({d:'M-6,-44 C-16,-50 -30,-48 -36,-36', stroke:'#d42a35', 'stroke-width':9, fill:'none', 'stroke-linecap':'round'});
+    P.detail({d:'M-6,-44 C-16,-50 -30,-48 -36,-36', stroke: OUT, 'stroke-width':1.2, fill:'none', opacity:.35});
+    P.detail({d: circ(-37, -33, 6.5), fill:'#fff', stroke: OUT, 'stroke-width':1.4});
+    P.detail({d:'M-29,-8 C-26,-26 8,-34 27,-19 L25,-10 C8,-23 -18,-18 -25,0 Z', fill:'#fff', stroke: OUT, 'stroke-width':1.6, 'stroke-linejoin':'round'});
+  }
   P.detail({d: 'M3,9 a5,3 0 1 0 10,0 a5,3 0 1 0 -10,0', fill:'#ff6f6f', opacity:.35});
   this.eyeO = el('g', {}, P.fi);
   el('path', {d:'M8,-2 C8,-9 19,-9 19,-2 C19,5 8,5 8,-2 Z', fill:'#fff', stroke: OUT, 'stroke-width':1.4}, this.eyeO);
