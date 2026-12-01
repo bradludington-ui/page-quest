@@ -80,7 +80,7 @@
         steps:[...why, `${ans} ate more pie.`] }; } },
     // 8 fraction of a pie left
     { lv:[1,2,3], f(R, l){ const A = who(R), d = R.pick(l === 1 ? [4, 6, 8] : [3, 4, 5, 6, 8, 10]), e = R.int(1, d - 1), left = d - e, ans = `${left}/${d}`;
-      return { q:`A holiday pie is cut into ${d} equal slices. ${A}'s family eats ${e} ${pl(e, 'slice')}. What fraction of the pie is left?`, kind:'choice', a:ans,
+      return { q:`A holiday pie is cut into ${d} equal slices. ${A}'s family eats ${e} ${pl(e, 'slice')}. The shaded slices are left. What fraction of the pie is left?`, kind:'choice', a:ans,
         choices:choices(ans, [`${e}/${d}`, `${d}/${left}`, `${left}/${e}`, `${left}/${d + e}`]), model:{ type:'fraction', shape:'circle', parts:d, shaded:left },
         hint:'Find how many slices are left. Put that over the number of slices in the whole pie.',
         steps:[`The pie has ${d} slices in all.`, `${d} − ${e} = ${left} ${pl(left, 'slice')} left.`, `The fraction left is ${ans}.`] }; } },
@@ -112,7 +112,8 @@
       const e = s + d, hrs = l === 1, a = hrs ? d / 60 : d;
       const st = hrs ? [`Count the hours from ${pm(s)}: ${[...Array(d / 60)].map((_, i) => pm(s + (i + 1) * 60)).join(', ')}.`, `That is ${d / 60} ${pl(d / 60, 'hour')}.`]
         : l === 2 ? [`Both times are in the same hour, so subtract the minutes: ${e % 60} − ${s % 60} = ${d}.`, `The party lasts ${d} minutes.`]
-        : [`From ${pm(s)} to ${pm(s - s % 60 + 60)} is ${60 - s % 60} minutes.`, `From ${pm(s - s % 60 + 60)} to ${pm(e)} is ${e % 60} minutes.`, `${60 - s % 60} + ${e % 60} = ${d} minutes.`];
+        : (() => { const nh = s - s % 60 + 60, a1 = 60 - s % 60, b1 = e - nh, bh = Math.floor(b1 / 60), bm = b1 % 60;
+            return [`From ${pm(s)} to ${pm(nh)} is ${a1} minutes.`, `From ${pm(nh)} to ${pm(e)} is ${bh ? `1 hour${bm ? ` and ${bm} minutes` : ''} = ${b1} minutes` : `${b1} minutes`}.`, `${a1} + ${b1} = ${d} minutes.`]; })();
       return { q:`${A}'s holiday party starts at ${pm(s)} and ends at ${pm(e)}. How many ${hrs ? 'hours' : 'minutes'} long is the party?`, kind:'num', a, unit:hrs ? pl(a, 'hour') : 'minutes',
         hint:hrs ? 'Count on by hours from the start time to the end time.' : 'Count on from the start time. Jump to the next hour first if you can.', steps:st }; } },
     // 14 what time does it end (choice)

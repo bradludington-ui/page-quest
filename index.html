@@ -7798,7 +7798,7 @@ function mathState(p){ const m = p.math || (p.math = {}); ['lvl','stat','facts',
 function mathToday(p, d){ return ((p.math || {}).min || {})[d || today()] || 0; }
 let _mathLoad = null;
 // each grade loads its base file, then the bigger question banks that extend or replace its skills
-const MATH_FILES = {3: ['g3', 'g3geo', 'g3x', 'g3y', 'g3frac'], 5: ['g5', 'g5x', 'g5y']}, MATH_V = 7;
+const MATH_FILES = {3: ['g3', 'g3geo', 'g3x', 'g3y', 'g3frac', 'g3xmas'], 5: ['g5', 'g5x', 'g5y', 'g5xmas']}, MATH_V = 8;
 function loadMath(p){
   const b = mathBand(p), files = MATH_FILES[b];
   if (window.MathSkills && window.MathSkills._loaded && window.MathSkills._loaded[b]) return Promise.resolve(window.MathSkills);
@@ -8259,6 +8259,8 @@ function mathQuest(p){
   if (wk){ const ks = U.slice(0, ui + 1).flatMap(x => mathSkillsOf(p, x.id)).filter(k => SKILL_DOM[k] === wk);
     if (ks.length) it.push({k:'mboost', icon:'🚀', label:`Boost: ${MAP_DOMS.find(x => x[0] === wk)[1]}`, run:()=>mathStart(p, [...Array(6)].map((_, i) => ks[i % ks.length]).sort(() => Math.random() - .5), 'Boost: ' + MAP_DOMS.find(x => x[0] === wk)[1], 'mboost')}); }
   const test = schoolUpcoming(p, 10).find(e => e.math); if (test) it.unshift({k:'mprep', icon:'📝', label:`Test prep: ${test.t.replace(/^Math (test|quiz): /, '')} (${whenTxt(test.d).split(' · ')[0]})`, run:()=>schoolPrep(p, test)});
+  // Christmas season: a set of holiday word problems at the top of the list (Dec 1 to Jan 2)
+  const xk = 'g' + mathBand(p) + '.xmas'; if (isHoliday() && M[xk]) it.unshift({k:'mxmas', icon:'🎄', label:'Holiday math: 8 Christmas word problems', run:()=>mathStart(p, Array(8).fill(xk), 'Holiday math', 'mxmas')});
   if (missFacts) it.push({k:'mfacts', icon:'🎯', label:`Focus facts: ${missFacts} to master`, run:()=>mathStart(p, mathPlan(p, 'focus'), 'Focus facts', 'mfacts', true)});
   return it.map(i => Object.assign(i, {done: !!q[i.k]}));
 }
