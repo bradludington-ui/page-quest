@@ -156,6 +156,20 @@ label.lab{font-weight:600;display:block;margin-bottom:6px}
 .tname{font-size:.85rem;text-align:center;font-weight:600}.rar{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
 .item.locked{opacity:.75;border-style:dashed}.tegg,.tgot{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.tegg .big,.tgot .big{font-size:2.8rem}.tgot{border-width:3px}
 .tgot .rar{display:block}.tbadges{display:flex;flex-wrap:wrap;gap:8px}.tbadge{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:#fef3c7;border:2px solid #d97706;font-weight:700;font-size:.9rem}.tbadge b{font-size:1.3rem}
+.xbanner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:linear-gradient(135deg,#fff 0%,#fdecef 100%);border-color:#e9b4bd}
+.xbanner b{display:block;font-family:var(--display);font-size:1.35rem}
+html.xmas{--bg:#eef5f1;--accent:#b4152b;--soft:#e9f1ec;--line:#cfe0d6}
+html.xmas body{background:radial-gradient(circle at 15% 10%,rgba(255,255,255,.9) 0 2px,transparent 3px) 0 0/90px 90px,radial-gradient(circle at 60% 55%,rgba(255,255,255,.8) 0 1.5px,transparent 2.5px) 0 0/130px 130px,var(--bg)}
+html.xmas .topbar{position:relative;padding-top:16px}
+html.xmas .topbar::before{content:'';position:absolute;left:0;right:0;top:0;height:12px;pointer-events:none;
+  background:radial-gradient(circle at 10px 7px,#e2232f 0 4px,transparent 5px),radial-gradient(circle at 30px 7px,#f2b705 0 4px,transparent 5px),radial-gradient(circle at 50px 7px,#1c9a4a 0 4px,transparent 5px),radial-gradient(circle at 70px 7px,#2a6be0 0 4px,transparent 5px);
+  background-size:80px 12px;border-top:2px solid #2f5d3a;border-radius:2px;animation:xlights 2.4s steps(2) infinite}
+@keyframes xlights{50%{filter:brightness(1.35) saturate(1.3)}}
+#snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+#snow i{position:absolute;top:-30px;color:#a9c9e8;text-shadow:0 0 2px #fff;font-style:normal;animation:xfall linear infinite;opacity:.9}
+@keyframes xfall{to{transform:translate(30px,110vh) rotate(200deg)}}
+html.xcalm #snow{display:none}
+@media (prefers-reduced-motion:reduce){#snow{display:none}html.xmas .topbar::before{animation:none}}
 .shelf{display:flex;flex-wrap:wrap;gap:6px;font-size:2rem;min-height:48px;padding:10px;border-radius:16px;background:var(--soft)}
 
 /* celebrate */
@@ -1050,7 +1064,7 @@ function sayOf(s){ if (!s) return null; const a = (s.say || []).concat((SAY[s.id
 // every word of every name above, for marking names in the text and letting the microphone go easy on them
 function isName(n){ return !!(view.names && n && (view.names.has(n) || (n.endsWith('s') && view.names.has(n.slice(0, -1))))); }
 function sayNames(s){ return new Set((sayOf(s) || []).filter(([n]) => /^[A-Z]/.test(n)).flatMap(([n]) => n.split(' ').map(norm))); }
-const CATS = {fun:'Fun stories', tales:'Tales, myths & poems', fiction:'Realistic fiction', people:'Real people', mine:'My new stories'};
+const CATS = {holiday:'Holiday stories', fun:'Fun stories', tales:'Tales, myths & poems', fiction:'Realistic fiction', people:'Real people', mine:'My new stories'};
 const SKILLS = ['detail','inference','vocabulary','main idea','character','figurative language','memory'];
 // Treasure collections (Nov 2026: "she has all the treasures"). Ten themed sets of eight. Each set has four common, two rare,
 // one epic and one legendary treasure; the legendary one unlocks once the other seven in its set are found. Finishing a set
@@ -1125,6 +1139,7 @@ function render(){
   // tables that turn into stacked cards on a phone: each cell is labelled with its column heading
   document.querySelectorAll('table.rtab').forEach(t => { const hs = [...t.rows[0].cells].map(c => c.textContent.trim()); [...t.rows].slice(1).forEach(r => [...r.cells].forEach((c, i) => c.dataset.l = hs[i] || '')); });
   if (typeof cheerFlush === 'function') cheerFlush();
+  holidaySync();
 }
 function topbar(back){
   const p = me(), L = level(p);
@@ -1245,11 +1260,32 @@ function val(id){ const el = document.getElementById(id); return el ? el.value :
 
 // ---------- Hub ----------
 function vaultDue(){ const p = me(), t = today(); return p.vault.filter(v => { if (v.due > t) return false; const s = storyById(v.s); return s && (v.w ? !!defOf(v.w, s) : !!s.pages[v.i]); }); }
+// ---------- The holiday season (Dec 1 to Jan 2): Christmas look, holiday stories first, a countdown on the home screen ----------
+// It switches itself on and off by the date, so nothing has to be changed by hand after New Year's.
+function isHoliday(d){ const md = (d || today()).slice(5); return md >= '12-01' || md <= '01-02'; }
+function holidaySync(){ const on = isHoliday(); document.documentElement.classList.toggle('xmas', on);
+  // no falling snow while reading or doing math: it would pull eyes off the words
+  document.documentElement.classList.toggle('xcalm', ['read', 'gym', 'info', 'book', 'checkin', 'checkpoint', 'spell', 'mathplay', 'seq', 'sum', 'focus'].includes(view && view.name));
+  let sn = document.getElementById('snow');
+  if (on && !sn){ sn = document.createElement('div'); sn.id = 'snow'; sn.setAttribute('aria-hidden', 'true');
+    sn.innerHTML = [...Array(28)].map((_, i) => `<i style="left:${(i * 37) % 100}%;animation-duration:${9 + (i * 7) % 11}s;animation-delay:-${(i * 13) % 17}s;font-size:${10 + (i * 5) % 14}px">❄</i>`).join('');
+    document.body.appendChild(sn); }
+  if (!on && sn) sn.remove(); }
+function holidayBanner(p, math){
+  if (!isHoliday() || !p || isParent(p)) return '';
+  const t = new Date(today() + 'T12:00'), y = t.getMonth() === 11 ? t.getFullYear() : t.getFullYear() - 1, xmas = new Date(y + '-12-25T12:00'), ny = new Date((y + 1) + '-01-01T12:00');
+  const dx = Math.round((xmas - t) / 86400000), dn = Math.round((ny - t) / 86400000);
+  const head = dx > 1 ? `🎄 ${dx} days until Christmas!` : dx === 1 ? '🎄 Christmas is tomorrow!' : dx === 0 ? '🎅 Merry Christmas!' : dn > 1 ? `🎆 ${dn} days until the New Year!` : dn === 1 ? '🎆 New Year\'s Eve!' : '🎉 Happy New Year!';
+  const n = STORIES.filter(s => s.cat === 'holiday' && (p.grade >= 5 ? s.lvl >= 4 : s.lvl <= 4)), read = n.filter(s => p.done[s.id]).length;
+  return `<div class="card xbanner"><div style="min-width:0"><b>${head}</b>${n.length ? `<span class="mut">${read} of ${n.length} holiday stories read</span>` : ''}</div>
+    ${!math && n.length ? `<button class="btn sun" data-a="${A(()=>{ p.subject = 'read'; save(); go({name:'library', tab:'holiday'}); })}">🎁 Holiday stories</button>` : ''}</div>`;
+}
 function vHub(){
   if (MATH_ON && me() && me().subject === 'math' && !isParent(me())) return vMathHub();
   const p = me(), qi = questItems(p), ch = nextChapter(p), qdone = qi.filter(i => i.done).length;
   app.innerHTML = `${topbar(null)}
   ${installBanner(false)}
+  ${holidayBanner(p)}
   ${subjectSwitch(p)}
   ${isParent(p) ? parentCard() : myDayCard(p, 'read')}
   <div class="card quest">
@@ -1331,17 +1367,19 @@ function mapSvg(p){
 function vLibrary(){
   const p = me(), tab = view.tab || 'rec', f = p.focus || {};
   const lvlFor = s => p.grade >= 5 ? s.lvl >= 4 : s.lvl <= 4;
-  const boost = s => (s.school && lvlFor(s) ? 4 : 0) + (lvlFor(s) ? 2 : 0)
+  const boost = s => (s.cat === 'holiday' ? (isHoliday() ? 6 : -6) : 0) + (s.school && lvlFor(s) ? 4 : 0) + (lvlFor(s) ? 2 : 0)
     + (f.lit && ['fiction','tales','fun'].includes(s.cat) ? 1 : 0) + (f.info && (s.cat === 'people' || /Science|Social/.test(s.school||'')) ? 1 : 0);
   const doneLast = (a, b) => (p.done[a.id] ? 1 : 0) - (p.done[b.id] ? 1 : 0);
   let list = [];
   if (tab === 'rec') list = allStories().slice().sort((a,b) => doneLast(a,b) || boost(b) - boost(a));
   else if (tab === 'school') list = allStories().filter(s => s.school && lvlFor(s)).sort(doneLast);
   else if (tab === 'mine') list = p.custom || [];
+  else if (tab === 'holiday') list = STORIES.filter(s => s.cat === 'holiday').sort((a, b) => doneLast(a, b) || (lvlFor(b) ? 1 : 0) - (lvlFor(a) ? 1 : 0));
   else if (tab !== 'series') list = STORIES.filter(s => s.cat === tab);
   const series = (tab === 'rec' || tab === 'series') ? SERIES.slice().sort((a,b) => (lvlFor(b)?1:0) - (lvlFor(a)?1:0)).filter(se => tab === 'series' || lvlFor(se)) : [];
   const tabs = [['rec','For you'],['series','Chapter books'],['school','Like class'],['fun','Fun stories'],['tales','Tales & poems'],['fiction','Realistic fiction'],['people','Real people']];
   if ((p.custom||[]).length) tabs.push(['mine','My new stories']);
+  if (isHoliday() && STORIES.some(s => s.cat === 'holiday')) tabs.splice(1, 0, ['holiday','🎄 Holiday']);
   app.innerHTML = `${topbar(()=>go({name:'hub'}))}
   <h1>Pick a story</h1>
   <div class="tabs">${tabs.map(([k,l]) => `<button class="${tab===k?'on':''}" data-a="${A(()=>{view.tab=k; render();})}">${l}</button>`).join('')}</div>
@@ -8122,6 +8160,7 @@ function vMathHub(){
   const p = me(), mins = mathToday(p), u = mathUnitNow(p);
   const q = questToday(p), items = mathQuest(p);
   app.innerHTML = `${topbar(null)}
+  ${holidayBanner(p, true)}
   ${subjectSwitch(p)}
   ${myDayCard(p, 'math')}
   <div class="card quest">
