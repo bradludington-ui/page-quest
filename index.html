@@ -2275,7 +2275,8 @@ const REAL5 = ['harbor','journey','enormous','distance','gravity','mountain','fe
 const FAKE5 = ['blandor','frestic','plantor','grivel','stombler','crandle','trefful','snorpish','dulvent','prestow','vambric','torvish','flimber','scarnet','hobrent','pleckon','drustle','marvent','quandel','brimmet','sprolic','gentrow','clavish','yorbent','morplet','faltrum','drebble','splonder'];
 // This week's 3rd-grade spelling patterns from class (newsletter, week of Nov 16): r-controlled vowels in longer words.
 const SPELL3 = [
-  {p:'This week\'s spelling test word', w:['cir-cu-late','dis-turb-ing','en-cir-cle','farm-work-er','per-fec-tion','pro-test-er','reg-is-ter','re-turned','stir-ring','sur-viv-al']},
+  {p:'This week\'s spelling test word', w:['a-mend-ment','at-ten-tion','cit-i-zen-ship','con-sti-tu-tion','dec-la-ra-tion','west-ern','in-de-pend-ence','o-rig-i-nal-ly','vol-un-teers','de-mand-ing']},
+  {p:'Spelling test word (er, ir, ur)', w:['cir-cu-late','dis-turb-ing','en-cir-cle','farm-work-er','per-fec-tion','pro-test-er','reg-is-ter','re-turned','stir-ring','sur-viv-al']},
   {p:'Spelling test word (ar and or)', w:['a-part-ment','com-part-ment','dis-card','for-tu-nate-ly','me-mor-i-al','part-ner-ship','port-a-ble','re-born','re-sort-ed','trans-port','un-harmed']},
   {p:'r-controlled ar (as in car)', w:['gar-den','mar-ket','star-fish','car-toon','par-ty','far-mer','har-bor','tar-get','mar-ble','part-ner','car-pet','ar-tist','yard-stick','sharp-en','dark-ness','a-part-ment']},
   {p:'r-controlled or (as in fork)', w:['for-est','mor-ning','stor-my','cor-ner','or-bit','for-get','hor-net','or-der','short-stop','tor-na-do','pop-corn','for-ty','nor-mal','re-port','sup-port','or-ches-tra']}];
@@ -7969,10 +7970,10 @@ function mathPlan(p, kind){
 // ---- What is coming up at school, from the teachers' weekly newsletters ----
 // Refresh this from each week's newsletters: dates, what the class is learning, and what to practise for each test.
 const SCHOOL = {
-  3: {from:'Mrs. Malone, week of Nov 30',
+  3: {from:'Mrs. Malone, week of Dec 7',
       teachers:{malone:{name:'Mrs. Malone', lib:4}, merani:{name:'Ms. Merani', lib:3}},
       learn:[['🔢', 'Math', 'Unit 5 Fractions, part 1: halves to tenths, comparing, breaking fractions apart, fractions bigger than 1 and mixed numbers'], ['📚', 'Reading', 'Unit 3: Government for the People (why do people take part in government?)'],
-             ['✏️', 'Spelling', 'r-controlled vowels: er (her), ir (bird) and ur (fur)'], ['🌍', 'Social studies', 'World geography: the 7 continents and 5 oceans'], ['💧', 'Science', 'Finishing the water cycle']],
+             ['✏️', 'Spelling', 'closed syllables in long words (in·de·pend·ence, at·ten·tion)'], ['🌍', 'Social studies', 'World geography: the 7 continents and 5 oceans'], ['💧', 'Science', 'Finishing the water cycle']],
       events:[{d:'2026-11-19', ic:'📸', t:'Picture make-up day'},
               {d:'2026-11-23', ic:'📐', t:'Math test: Unit 4 Geometry', about:'Study guide: polygons vs. nonpolygons, naming shapes by their sides (quadrilateral, pentagon, hexagon, octagon), lines, rays and line segments, congruent shapes, cutting and combining shapes.', math:['g3.polygons', 'g3.quads', 'g3.composepoly', 'g3.geovocab', 'g3.polyfacts', 'g3.geovocab'], prep:'Practise for the geometry test'},
               {d:'2026-12-01', when:'After Thanksgiving break', ic:'✏️', t:'Spelling test: r-controlled ar and or words', spell:true, prep:'Practise the spelling words'},
@@ -7983,13 +7984,16 @@ const SCHOOL = {
               {d:'2026-11-25', ic:'🦃', t:'Thanksgiving break, no school (Nov 25–27)'},
               {d:'2026-11-30', ic:'📚', t:'Book Fair all week (Nov 30–Dec 4)', about:'Glow Spirit Week: Mon yellow and sunglasses, Tue tie-dye, Wed green (3rd grade color), Thu neon, Fri pajamas.'},
               {d:'2026-12-04', when:'Later this week', ic:'✏️', t:'Spelling test: er, ir and ur words', spell:'erirur', prep:'Practise the spelling words'},
+              {d:'2026-12-11', when:'Later this week', ic:'✏️', t:'Spelling test: closed-syllable words', spell:'closed', prep:'Practise the spelling words'},
+              {d:'2026-12-14', ic:'📝', t:'Homework due: December Spiral #1–2 and reading log', math:'hw', prep:'Practise like the homework'},
+              {d:'2026-12-17', ic:'🍕', t:'Math test: Unit 5 Fractions, part 1', about:'The study guide comes home Thursday, Dec 10.', math:['g3.fracname', 'g3.fracline', 'g3.fracset', 'g3.fraccmp', 'g3.fracdecomp', 'g3.fracmixed'], prep:'Practise for the fractions test'},
               {d:'2026-12-07', ic:'📝', t:'Homework due: November Spiral #7–8 and reading log', math:'hw', prep:'Practise like the homework'},
               {d:'2026-12-01', ic:'🎯', t:'MAP Math test', math:'review', prep:'Mixed review for MAP'},
               {d:'2026-12-02', ic:'🕐', t:'Early release: school ends at 1:05', about:'Know how you are getting home today.'},
               {d:'2026-12-03', ic:'✨', t:'Literacy Glow Night and Book Fair, 6–8 PM'},
               {d:'2026-12-09', ic:'📖', t:'i-Ready Reading test', info:true, prep:'Practise with Info Lab'},
               {d:'2026-12-21', ic:'❄️', t:'Winter break, no school (Dec 21–Jan 3)', about:'Back to school Monday, January 4.'}]},
-  5: {from:'Ms. Shahab, 5th grade, week of Nov 30',
+  5: {from:'Ms. Shahab, 5th grade, week of Dec 7',
       learn:[['🔢', 'Math', 'Unit 5: integers, order of operations, exponents, perfect squares'], ['📚', 'Reading', 'Unit 3: The U.S. Constitution Then and Now'],
              ['🌋', 'Science', 'Landforms: moving plates, weathering, erosion, the rock cycle, fossils'], ['⏱', 'Homework', 'Read 20 minutes every day, 90 minutes of ST Math a week']],
       events:[{d:'2026-11-19', ic:'📸', t:'Picture make-up day'},
@@ -8003,6 +8007,11 @@ const SCHOOL = {
               {d:'2026-12-02', ic:'🕐', t:'Early release: school ends at 1:05'},
               {d:'2026-12-03', ic:'✨', t:'Literacy Glow Night and Book Fair, 6–8 PM'},
               {d:'2026-12-07', ic:'🌋', t:'Science quiz #3: Landforms', info:['i5-15', 'i5-16'], prep:'Read the landforms articles'},
+              {d:'2026-12-07', ic:'📜', t:'Language arts quiz: the U.S. Constitution', info:['i5-13', 'i5-14'], prep:'Read the Constitution articles'},
+              {d:'2026-12-10', ic:'🔢', t:'Math test: Unit 5 (integers, order of operations, exponents, square roots)', math:['g5.sqword', 'g5.squares', 'g5.intops', 'g5.orderops', 'g5.exponents', 'g5.intops'], prep:'Practise for the math test'},
+              {d:'2026-12-14', ic:'🩺', t:'Family Life Education lessons this week (Dec 14–18)'},
+              {d:'2026-12-18', ic:'🎉', t:'Winter celebration in class', about:'Treat sign-up: nut-free, send in by Thursday, Dec 17.'},
+              {d:'2027-04-14', ic:'🔬', t:'Field trip: Maryland Science Center', about:'Be at Halley 7:00–7:15 AM; back at 3:45 PM. Permission slip and lunch form are due now.'},
               {d:'2026-12-09', ic:'📖', t:'i-Ready Reading test', info:true, prep:'Practise with Info Lab'},
               {d:'2026-12-11', ic:'🧪', t:'Science test: Landforms', about:'Earth\'s layers and moving plates, weathering, erosion and deposition, the rock cycle and fossils.', info:['i5-15', 'i5-16'], prep:'Read the landforms articles'},
               {d:'2026-12-21', ic:'❄️', t:'Winter break, no school (Dec 21–Jan 3)', about:'Back to school Monday, January 4.'}]}};
@@ -8055,17 +8064,23 @@ const SPELL_ERS = {from:'2026-11-30', words:[['circulate','Fans circulate the ai
   ['encircle','The children encircle the tree and hold hands.'],['farmworker','The farmworker picked strawberries all morning.'],['perfection','She practised the song until it was perfection.'],
   ['protester','A protester held up a sign for fair pay.'],['register','You must register before you can vote.'],['returned','He returned the library book on Thursday.'],
   ['stirring','Dad is stirring the soup on the stove.'],['survival','Water is needed for survival in the desert.']]};
+// Week of Dec 7 (Mrs. Malone's newsletter #16): words with closed syllables, all from the government unit.
+const SPELL_CLOSED = {from:'2026-12-07', words:[['amendment','An amendment is a change added to the Constitution.'],['attention','Please pay attention to the directions.'],
+  ['citizenship','Voting is one part of good citizenship.'],['constitution','The Constitution is the plan for our government.'],['declaration','The Declaration of Independence was signed in 1776.'],
+  ['western','The sun sets in the western sky.'],['independence','We celebrate Independence Day on the Fourth of July.'],['originally','The town was originally a small farm village.'],
+  ['volunteers','Volunteers helped clean up the park.'],['demanding','The crowd was demanding fair rules for everyone.']]};
 const SPELL_LISTS = {
-  aror:{list:SPELL_ARS, rc:/(ar|or)/, about:'r-controlled <b>ar</b> (like car) and <b>or</b> (like fork)', chunks:['a-part-ment','com-part-ment','dis-card','for-tu-nate-ly','me-mor-i-al','part-ner-ship','port-a-ble','re-born','re-sort-ed','trans-port','un-harmed']},
-  erirur:{list:SPELL_ERS, rc:/(er|ir|ur)/, about:'r-controlled <b>er</b> (like her), <b>ir</b> (like bird) and <b>ur</b> (like fur)', chunks:['cir-cu-late','dis-turb-ing','en-cir-cle','farm-work-er','per-fec-tion','pro-test-er','reg-is-ter','re-turned','stir-ring','sur-viv-al']}};
+  closed:{list:SPELL_CLOSED, rc:/(?!)/, name:'closed-syllable', about:'closed syllables: a short vowel closed in by a consonant, like <b>pen</b>·cil and <b>in</b>·de·<b>pend</b>·ence', chunks:['a-mend-ment','at-ten-tion','cit-i-zen-ship','con-sti-tu-tion','dec-la-ra-tion','west-ern','in-de-pend-ence','o-rig-i-nal-ly','vol-un-teers','de-mand-ing']},
+  aror:{list:SPELL_ARS, rc:/(ar|or)/, name:'ar/or', about:'r-controlled <b>ar</b> (like car) and <b>or</b> (like fork)', chunks:['a-part-ment','com-part-ment','dis-card','for-tu-nate-ly','me-mor-i-al','part-ner-ship','port-a-ble','re-born','re-sort-ed','trans-port','un-harmed']},
+  erirur:{list:SPELL_ERS, rc:/(er|ir|ur)/, name:'er/ir/ur', about:'r-controlled <b>er</b> (like her), <b>ir</b> (like bird) and <b>ur</b> (like fur)', chunks:['cir-cu-late','dis-turb-ing','en-cir-cle','farm-work-er','per-fec-tion','pro-test-er','reg-is-ter','re-turned','stir-ring','sur-viv-al']}};
 // the list to practise: the one asked for, else the next spelling test on the calendar, else this week's
-function spellListNow(p){ const e = p && typeof SCHOOL !== 'undefined' ? schoolUpcoming(p, 14).find(x => x.spell) : null; return e ? (e.spell === true ? 'aror' : e.spell) : 'erirur'; }
+function spellListNow(p){ const e = p && typeof SCHOOL !== 'undefined' ? schoolUpcoming(p, 14).find(x => x.spell) : null; return e ? (e.spell === true ? 'aror' : e.spell) : 'closed'; }
 
 function sayIt(t, slow){ try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = slow ? .6 : .85; speechSynthesis.cancel(); speechSynthesis.speak(u); return true; } catch (e) { return false; } }
 const canSay = () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
 function spellChunks(w){ const m = Object.values(SPELL_LISTS).flatMap(l => l.chunks).concat(...SPELL3.map(g => g.w)).find(x => x.replace(/-/g, '') === w); return (m || w).split('-'); }
 // the ar / or part of each chunk, highlighted
-function spellMark(w){ const L = SPELL_LISTS[(view && view.list) || 'erirur'] || SPELL_LISTS.erirur; return spellChunks(w).map(c => esc(c).replace(L.rc, '<b class="rc">$1</b>')).join('<span class="dot">·</span>'); }
+function spellMark(w){ const L = SPELL_LISTS[(view && view.list) || 'closed'] || SPELL_LISTS.closed; return spellChunks(w).map(c => esc(c).replace(L.rc, '<b class="rc">$1</b>')).join('<span class="dot">·</span>'); }
 function vSpell(){
   const p = me(); let v = view; if (!v.list) v.list = spellListNow(p); const SPELL_WEEK = SPELL_LISTS[v.list].list;
   if (!v.q){ const ws = SPELL_WEEK.words.map(x => x[0]); v.q = shuffle(ws); v.first = {}; v.miss = []; v.i = 0; v.state = 'ask'; v.t0 = Date.now(); }
@@ -8085,7 +8100,7 @@ function vSpell(){
   const peek = !canSay() && v.state === 'ask' ? `<p class="spellpeek" id="spPeek">${esc(w)}</p><p class="mut">Look at the word, then it hides. Spell it from memory.</p>` : '';
   app.innerHTML = `${topbar(()=>go({name:'hub'}))}
   <div class="row spread"><h1>✏️ Spelling practice</h1><span class="chip">Word ${Math.min(v.i + 1, v.q.length)} of ${v.q.length}</span></div>
-  <p class="mut">Class words: ${SPELL_LISTS[v.list].about}. ${Object.keys(SPELL_LISTS).filter(k => k !== v.list).map(k => `<button class="linkbtn" data-a="${A(()=>go({name:'spell', list:k}))}">Practise the ${k === 'aror' ? 'ar/or' : 'er/ir/ur'} words instead</button>`).join('')}</p>
+  <p class="mut">Class words: ${SPELL_LISTS[v.list].about}. ${Object.keys(SPELL_LISTS).filter(k => k !== v.list).map(k => `<button class="linkbtn" data-a="${A(()=>go({name:'spell', list:k}))}">Practise the ${SPELL_LISTS[k].name} words instead</button>`).join(' · ')}</p>
   <div class="card" style="display:flex;flex-direction:column;gap:14px">
     ${speak}${peek}
     ${v.state === 'ask' || v.state === 'again' ? `<input id="spIn" class="spellin" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="${v.state === 'again' ? 'Type it again, the right way' : 'Type the word'}">
