@@ -7784,7 +7784,7 @@ const MATH_UNITS = {
       {id:'g5u7', name:'Area and circles', from:'02-01', exp:true}, {id:'g5u8', name:'Probability', from:'04-12', exp:true}]};
 const MAP_DOMS = [['num','Number and number sense'],['comp','Computation and estimation'],['geo','Measurement and geometry'],['alg','Probability, statistics, patterns and algebra']];
 const SKILL_DOM = {'g3.graphs':'alg','g3.placevalue':'num','g3.compare':'num','g3.round':'num','g3.addsub':'comp','g3.estimate':'comp','g3.facts':'comp','g3.arrays':'comp','g3.inverse':'comp','g3.wordmd':'comp',
-  'g3.add3':'comp','g3.round100':'num','g3.round10':'num','g3.cmpexpr':'num','g3.geovocab':'geo','g3.polyfacts':'geo','g3.fracname':'num','g3.fracline':'num','g3.fracset':'num','g3.fraccmp':'num','g3.fracdecomp':'num','g3.fracmixed':'num','g3.subzero':'comp','g3.missing':'alg','g3.twostep':'comp','g3.units':'geo','g3.polygons':'geo','g3.quads':'geo','g3.composepoly':'geo','g3.multiples10':'comp','g3.fractions':'num','g3.time':'geo','g3.money':'comp','g3.perimeter':'geo','g3.area':'geo',
+  'g3.add3':'comp','g3.round100':'num','g3.round10':'num','g3.cmpexpr':'num','g3.geovocab':'geo','g3.polyfacts':'geo','g3.fracname':'num','g3.fracline':'num','g3.fracset':'num','g3.fraccmp':'num','g3.fracdecomp':'num','g3.fracmixed':'num','g3.fracpic':'num','g3.subzero':'comp','g3.missing':'alg','g3.twostep':'comp','g3.units':'geo','g3.polygons':'geo','g3.quads':'geo','g3.composepoly':'geo','g3.multiples10':'comp','g3.fractions':'num','g3.time':'geo','g3.money':'comp','g3.perimeter':'geo','g3.area':'geo',
   'g5.stats':'alg','g5.statq':'alg','g5.intcompare':'num','g5.absval':'num','g5.ineq':'alg','g5.ratio':'num','g5.fdp':'num','g5.order':'num','g5.quadrant':'geo','g5.plot':'geo','g5.distance':'geo','g5.congruent':'geo',
   'g5.intops':'comp','g5.orderops':'comp','g5.exponents':'num','g5.squares':'num','g5.sqword':'num','g5.expr':'alg','g5.onestep':'alg','g5.area':'geo','g5.circle':'geo','g5.prob':'alg'};
 function mapLatest(p){ return (p.map || []).slice().sort((a, b) => a.d.localeCompare(b.d)).pop() || null; }
@@ -7802,7 +7802,7 @@ function mathState(p){ const m = p.math || (p.math = {}); ['lvl','stat','facts',
 function mathToday(p, d){ return ((p.math || {}).min || {})[d || today()] || 0; }
 let _mathLoad = null;
 // each grade loads its base file, then the bigger question banks that extend or replace its skills
-const MATH_FILES = {3: ['g3', 'g3geo', 'g3x', 'g3y', 'g3frac', 'g3xmas'], 5: ['g5', 'g5x', 'g5y', 'g5xmas']}, MATH_V = 8;
+const MATH_FILES = {3: ['g3', 'g3geo', 'g3x', 'g3y', 'g3frac', 'g3xmas'], 5: ['g5', 'g5x', 'g5y', 'g5xmas']}, MATH_V = 9;
 function loadMath(p){
   const b = mathBand(p), files = MATH_FILES[b];
   if (window.MathSkills && window.MathSkills._loaded && window.MathSkills._loaded[b]) return Promise.resolve(window.MathSkills);
@@ -7841,6 +7841,7 @@ function mathModel(m){
     if (m.ray){ const x0 = X(m.ray.from), x1 = m.ray.dir === 'left' ? L - 14 : W - R + 14;
       b += `<line x1="${x0}" x2="${x1}" y1="${y}" y2="${y}" stroke="var(--accent)" stroke-width="7"/><path d="${m.ray.dir === 'left' ? `M${L-24} ${y}l14-10v20z` : `M${W-R+24} ${y}l-14-10v20z`}" fill="var(--accent)"/>
         <circle cx="${x0}" cy="${y}" r="9" fill="${m.ray.open ? 'var(--panel)' : 'var(--accent)'}" stroke="var(--accent)" stroke-width="4"/>`; }
+    (m.ticks || []).forEach(t => { b += t.box ? `<rect x="${X(t.x) - 17}" y="${y + 13}" width="34" height="28" rx="4" fill="var(--panel)" stroke="var(--oops)" stroke-width="3"/>` : T(X(t.x), y + 32, t.label, {fs:14, fw:600}); });
     (m.points || []).forEach(pt => { b += `<circle cx="${X(pt.x)}" cy="${y}" r="9" fill="${pt.open ? 'var(--panel)' : 'var(--oops)'}" stroke="var(--oops)" stroke-width="4"/>` + (pt.label ? T(X(pt.x), y - 20, pt.label, {fs:15}) : ''); });
     return svg(W, 104, b);
   }
@@ -7912,6 +7913,40 @@ function mathModel(m){
     for (let v = 0; v <= top; v += Math.max(1, top / 5)) b += `<line x1="${L}" x2="${W - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/>` + T(L - 8, Y(v) + 4, v, {a:'end', fs:11, fw:500, c:'var(--mut)'});
     m.cats.forEach((c, i) => { b += `<rect x="${L + i * bw + bw * .2}" y="${Y(m.vals[i])}" width="${bw * .6}" height="${H - B - Y(m.vals[i])}" rx="4" fill="var(--accent)"/>` + T(L + i * bw + bw / 2, H - B + 18, c, {fs:12, fw:600}); });
     return svg(W, H, b);
+  }
+  // lettered fraction pictures (math/g3frac.js, g3.fracpic): circles, hexagons of sixths, grids, and sets of balls, cupcakes or counters
+  if (m.type === 'fpics'){
+    const on = 'var(--accent)', off = 'var(--panel)', st = 'stroke="var(--ink)" stroke-width="3"';
+    const one = w => { const sh = i => (w.on || []).includes(i) ? on : off; let b = '';
+      if (w.t === 'circ'){ const cx = 100, cy = 100, r = 88;
+        if (w.d === 1) return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${sh(0)}" ${st}/>`;
+        for (let i = 0; i < w.d; i++){ const a0 = -Math.PI/2 + i * 2 * Math.PI / w.d, a1 = a0 + 2 * Math.PI / w.d;
+          b += `<path d="M${cx} ${cy}L${cx + r * Math.cos(a0)} ${cy + r * Math.sin(a0)}A${r} ${r} 0 0 1 ${cx + r * Math.cos(a1)} ${cy + r * Math.sin(a1)}Z" fill="${sh(i)}" ${st}/>`; } return b; }
+      if (w.t === 'hex'){ const c = [...Array(6)].map((_, i) => [100 + 92 * Math.cos(i * Math.PI / 3), 100 + 92 * Math.sin(i * Math.PI / 3)]);
+        for (let i = 0; i < 6; i++){ const a = c[i], z = c[(i + 1) % 6]; b += `<path d="M100 100L${a[0]} ${a[1]}L${z[0]} ${z[1]}Z" fill="${sh(i)}" ${st} stroke-linejoin="round"/>`; } return b; }
+      if (w.t === 'grid'){ const cw = 180 / w.c, ch = Math.min(180 / w.r, cw * 1.2), y0 = 100 - ch * w.r / 2;
+        for (let i = 0; i < w.r * w.c; i++) b += `<rect x="${10 + (i % w.c) * cw}" y="${y0 + Math.floor(i / w.c) * ch}" width="${cw}" height="${ch}" fill="${sh(i)}" ${st}/>`; return b; }
+      if (w.t === 'set'){ const n = w.marks.length, per = n > 6 ? 4 : 3, rows = Math.ceil(n / per), s = 200 / per, y0 = 100 - rows * s / 2;
+        w.marks.forEach((mk, i) => { const x = (i % per) * s + s / 2, y2 = y0 + Math.floor(i / per) * s + s / 2, r = s * 0.38;
+          if (w.item === 'cupcake'){ b += `<path d="M${x - r * .8} ${y2}L${x - r * .55} ${y2 + r}H${x + r * .55}L${x + r * .8} ${y2}Z" fill="#c98a4b" stroke="#6b4423" stroke-width="2"/>`;
+            b += mk ? `<path d="M${x - r * .95} ${y2 + 2}Q${x - r} ${y2 - r * .6} ${x - r * .3} ${y2 - r * .7}Q${x} ${y2 - r * 1.25} ${x + r * .3} ${y2 - r * .7}Q${x + r} ${y2 - r * .6} ${x + r * .95} ${y2 + 2}Z" fill="#fff4fb" stroke="#d24c8f" stroke-width="2.5"/>`
+                      + [[-.45, -.3, '#e24'], [0, -.65, '#29c'], [.45, -.3, '#2a5'], [-.1, -.1, '#f90'], [.25, -.05, '#93c']].map(q => `<circle cx="${x + q[0] * r}" cy="${y2 + q[1] * r}" r="2.6" fill="${q[2]}"/>`).join('')
+                    : `<path d="M${x - r * .85} ${y2 + 1}Q${x} ${y2 - r * 1.05} ${x + r * .85} ${y2 + 1}Z" fill="#8a5a33" stroke="#5a3a1e" stroke-width="2"/>`; }
+          else if (w.item === 'ball'){ b += `<circle cx="${x}" cy="${y2}" r="${r}" fill="${mk ? '#f3f0e6' : 'var(--ink)'}" stroke="var(--ink)" stroke-width="2.5"/>`;
+            if (mk) b += [[0, 0], [-.45, -.4], [.45, -.4], [-.45, .4], [.45, .4]].map(q => `<circle cx="${x + q[0] * r}" cy="${y2 + q[1] * r}" r="${r * .12}" fill="var(--ink)"/>`).join(''); }
+          else b += `<circle cx="${x}" cy="${y2}" r="${r}" fill="${mk ? on : off}" ${st}/>`; });
+        return b; }
+      return ''; };
+    const cols = m.cols || 2, W = 660, cw = W / cols, labH = m.cells.some(c => c.label) ? 34 : 0, gap = 16, pw = 40;
+    const lay = m.cells.map(c => { const n = c.ws.length, need = n * 200 + (n - 1) * (c.plus ? pw : gap); return Math.min(1, (cw - 16) / need); });
+    const rowsH = []; m.cells.forEach((c, i) => { const r = Math.floor(i / cols); rowsH[r] = Math.max(rowsH[r] || 0, 200 * lay[i] + labH + 14); });
+    let b = '', yAt = 0;
+    rowsH.forEach((h, r) => { m.cells.slice(r * cols, r * cols + cols).forEach((c, j) => { const i = r * cols + j, s2 = lay[i], n = c.ws.length, step = 200 + (c.plus ? pw : gap), wide = (n * 200 + (n - 1) * (step - 200)) * s2, x0 = j * cw + (cw - wide) / 2;
+        if (c.label) b += T(j * cw + 14, yAt + 26, c.label + '.', {fs:22, a:'start'});
+        c.ws.forEach((w, k) => { b += `<g transform="translate(${x0 + k * step * s2} ${yAt + labH}) scale(${s2})">${one(w)}</g>`;
+          if (c.plus && k < n - 1) b += T(x0 + (k * step + 200 + pw / 2) * s2, yAt + labH + 100 * s2 + 8, '+', {fs:Math.max(18, 34 * s2)}); }); });
+      yAt += h; });
+    return svg(W, yAt, b);
   }
   if (m.type === 'fraction'){
     if (m.shape === 'circle'){ let b = ''; const cx = 100, cy = 100, r = 85;
@@ -7986,7 +8021,7 @@ const SCHOOL = {
               {d:'2026-12-04', when:'Later this week', ic:'✏️', t:'Spelling test: er, ir and ur words', spell:'erirur', prep:'Practise the spelling words'},
               {d:'2026-12-11', when:'Later this week', ic:'✏️', t:'Spelling test: closed-syllable words', spell:'closed', prep:'Practise the spelling words'},
               {d:'2026-12-14', ic:'📝', t:'Homework due: December Spiral #1–2 and reading log', math:'hw', prep:'Practise like the homework'},
-              {d:'2026-12-17', ic:'🍕', t:'Math test: Unit 5 Fractions, part 1', about:'The study guide comes home Thursday, Dec 10.', math:['g3.fracname', 'g3.fracline', 'g3.fracset', 'g3.fraccmp', 'g3.fracdecomp', 'g3.fracmixed'], prep:'Practise for the fractions test'},
+              {d:'2026-12-17', ic:'🍕', t:'Math test: Unit 5 Fractions, part 1', about:'The study guide comes home Thursday, Dec 10.', math:['g3.fracpic', 'g3.fracname', 'g3.fracpic', 'g3.fracline', 'g3.fracset', 'g3.fracpic', 'g3.fraccmp', 'g3.fracdecomp', 'g3.fracpic', 'g3.fracmixed'], prep:'Practise for the fractions test'},
               {d:'2026-12-07', ic:'📝', t:'Homework due: November Spiral #7–8 and reading log', math:'hw', prep:'Practise like the homework'},
               {d:'2026-12-01', ic:'🎯', t:'MAP Math test', math:'review', prep:'Mixed review for MAP'},
               {d:'2026-12-02', ic:'🕐', t:'Early release: school ends at 1:05', about:'Know how you are getting home today.'},
@@ -8314,13 +8349,15 @@ function mathNext(v){
     break; }
   (v.seen[k] = v.seen[k] || []).push(tmpl(pr.q));
   v.prob = pr; v.k = k; v.tries = 0; v.input = ''; v.scratch = null; v.state = null; v.showHint = false; v.showSteps = false; v.plot = null;
-  if (pr.kind === 'choice') v.order = R.shuffle(pr.choices.slice());
+  if (pr.kind === 'choice' || pr.kind === 'multi') v.order = R.shuffle(pr.choices.slice());
+  v.sel = [];
 }
 function mathCheck(v, given){
   const p = me(), pr = v.prob, k = v.k, m = mathState(p); mathTick();
   let ok;
   if (pr.kind === 'num'){ const g = parseFloat(String(given).replace('−', '-')); ok = !isNaN(g) && Math.abs(g - pr.a) < 1e-6; }
   else if (pr.kind === 'plot') ok = given && given[0] === pr.a[0] && given[1] === pr.a[1];
+  else if (pr.kind === 'multi'){ ok = given.length === pr.a.length && given.every(g => pr.a.includes(g)); v.sel = []; }
   else ok = String(given) === String(pr.a);
   v.tries++;
   if (ok){
@@ -8337,7 +8374,7 @@ function mathCheck(v, given){
   if (pr.fact){ const f = m.facts[pr.fact] || (m.facts[pr.fact] = {n:0, ok:0}); f.n = Math.max(f.n, (f.ok || 0) + 3); }
   v.state = 'shown'; v.showSteps = true; save(); render();
 }
-function fmtAns(pr){ if (pr.kind === 'plot') return `(${pr.a[0]}, ${pr.a[1]})`.replace(/-/g, '−'); return String(pr.a).replace(/^-/, '−') + (pr.unit ? ' ' + pr.unit : ''); }
+function fmtAns(pr){ if (pr.kind === 'multi') return pr.a.join(' and '); if (pr.kind === 'plot') return `(${pr.a[0]}, ${pr.a[1]})`.replace(/-/g, '−'); return String(pr.a).replace(/^-/, '−') + (pr.unit ? ' ' + pr.unit : ''); }
 function vMathPlay(){
   const p = me(), v = view;
   if (!window.MathSkills){ go({name:'hub'}); return; }
@@ -8349,6 +8386,8 @@ function vMathPlay(){
   let answer = '';
   if (!done){
     if (pr.kind === 'choice') answer = `<div class="opts mopts">${v.order.map(c => `<button class="opt" data-a="${A(()=>mathCheck(v, c))}">${esc(c)}</button>`).join('')}</div>`;
+    else if (pr.kind === 'multi') answer = `<div class="opts mopts">${v.order.map(c => `<button class="opt ${v.sel.includes(c) ? 'sel' : ''}" data-a="${A(()=>{ mathTick(); const i = v.sel.indexOf(c); if (i >= 0) v.sel.splice(i, 1); else if (v.sel.length < pr.n) v.sel.push(c); render(); })}">${esc(c)}</button>`).join('')}</div>
+      <button class="btn" ${v.sel.length === pr.n ? '' : 'disabled'} data-a="${A(()=>mathCheck(v, v.sel.slice()))}">Check ✓ (${v.sel.length} of ${pr.n} chosen)</button>`;
     else if (pr.kind === 'plot') answer = `<p class="mut">Tap the grid to place your point${v.plot ? `: <b>(${v.plot.join(', ').replace(/-/g, '−')})</b>` : ''}.</p><button class="btn" ${v.plot ? '' : 'disabled'} data-a="${A(()=>mathCheck(v, v.plot))}">Check ✓</button>`;
     else answer = `<div class="mans"><span class="mbox">${esc(v.input) || '&nbsp;'}</span>${pr.unit ? `<span class="mut">${esc(pr.unit)}</span>` : ''}</div>${keypad()}`;
   }
