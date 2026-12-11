@@ -481,4 +481,91 @@
         steps:[`${d} ${FNAME[d][1]} = 1 ${w}.`, `${n} ${FNAME[d][1]}: ${W} whole ${pl(W, w, w + 's')} and ${r} ${pn(d, r)} left.`, `That is ${ans} ${w}s.`] }; })
   ];
   M['g3.fracmixed'] = { name:'Mixed numbers and fractions greater than 1', unit:'g3u6', gen(R, lvl){ return run(MIX_T, R, lvl); } };
+
+  // ======================= g3.fracpic: picture questions like the unit test =======================
+  // The class study guide (Dec 2026) asks mostly with pictures: pick the model or the set that shows a fraction, count shaded
+  // parts across several wholes, "choose two" values or pictures, and a point past 1 on a 0-to-2 number line.
+  // Model type 'fpics' (index.html, mathModel) draws lettered pictures; each cell is { label, ws:[wholes], plus }.
+  // A whole is { t:'circ', d, on:[part numbers] }, { t:'hex', on } (sixths), { t:'grid', r, c, on }, or { t:'set', item, marks:[true/false] }.
+  const LET = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const GRID = { 2:[1, 2], 3:[1, 3], 4:[2, 2], 5:[1, 5], 6:[2, 3], 8:[2, 4], 10:[2, 5] };
+  const onIdx = (R, d, k, scatter) => scatter ? R.shuffle(range(0, d - 1)).slice(0, k).sort((a, b) => a - b) : range(0, k - 1);
+  function whole(R, kind, d, k){
+    if (kind === 'hex') return { t:'hex', on:onIdx(R, 6, k, R.chance(.3)) };
+    if (kind === 'grid'){ const [r, c] = GRID[d]; return { t:'grid', r, c, on:onIdx(R, d, k, R.chance(.5)) }; }
+    return { t:'circ', d, on:onIdx(R, d, k, false) }; }
+  const kindFor = (R, d) => d === 6 ? R.pick(['hex', 'circ', 'grid']) : R.pick(['circ', 'grid']);
+  // put the right cell(s) among the wrong ones; returns the cells with letters and the right letters
+  function letter(R, right, wrong){ const all = R.shuffle(right.map(c => ({ c, ok:true })).concat(wrong.map(c => ({ c, ok:false }))));
+    return { cells:all.map((x, i) => Object.assign({}, x.c, { label:LET[i] })), ans:all.map((x, i) => x.ok ? LET[i] : null).filter(Boolean) }; }
+  const pics = (cells, cols) => ({ type:'fpics', cols:cols || 2, cells });
+  // split n shaded parts across m wholes of d parts each, each whole 0..d
+  function spread(R, n, m, d){ for (let t = 0; t < 60; t++){ const a = []; let left = n;
+      for (let i = 0; i < m; i++){ const rest = (m - 1 - i) * d, lo = Math.max(0, left - rest), hi = Math.min(d, left); const x = i === m - 1 ? left : R.int(lo, hi); a.push(x); left -= x; }
+      if (left === 0 && a.every(x => x >= 0 && x <= d)) return a; }
+    return null; }
+  const SETPIC = [['balls', 'ball', 'with dots'], ['cupcakes', 'cupcake', 'with icing'], ['counters', 'counter', 'shaded']];
+  const PIC_T = [
+    // which model shows k/d shaded (or a sum of unit fractions)
+    T(ALL, (R, l) => { const d = R.pick(l === 1 ? [3, 4, 6] : [3, 4, 5, 6, 8]), sumQ = R.chance(.4), k = sumQ ? R.int(2, Math.min(d - 1, 5)) : R.int(1, d - 1), kind = kindFor(R, d);
+      const want = k / d, pairs = [[d, d - k], [d, k + 1], [d, k - 1], [d, d]].concat(DENS.filter(x => x !== d && x > k && x <= 10).map(x => [x, k]));
+      const seen = new Set(), wrong = [];
+      for (const [dd, kk] of R.shuffle(pairs.slice(0, 4)).concat(R.shuffle(pairs.slice(4)))){
+        if (kk < 1 || kk > dd || Math.abs(kk / dd - want) < 1e-9 || seen.has(dd + '/' + kk)) continue; seen.add(dd + '/' + kk);
+        wrong.push({ ws:[whole(R, dd === 6 && kind === 'hex' ? 'hex' : dd === d ? kind : R.pick(['circ', 'grid']), dd, kk)] }); if (wrong.length === 3) break; }
+      const L = letter(R, [{ ws:[whole(R, kind, d, k)] }], wrong), what = sumQ ? units(k, d) : fr(k, d);
+      return { q:`Which model is shaded to show ${what}?`, kind:'choice', a:L.ans[0], choices:L.cells.map(c => c.label), model:pics(L.cells),
+        hint:sumQ ? `${what} is ${k} ${FNAME[d][1]}. Find the whole cut into ${d} equal parts with ${k} shaded.` : `Find the whole cut into ${d} equal parts, with ${k} of them shaded.`,
+        steps:[sumQ ? `${what} = ${fr(k, d)}: ${k} parts that are each 1/${d}.` : `${fr(k, d)} means ${d} equal parts, ${k} shaded.`, 'Check each picture: count all the parts, then the shaded parts.', `Model ${L.ans[0]} has ${d} parts with ${k} shaded.`] }; }),
+    // which set shows k/n
+    T(ALL, (R, l) => { const n = R.pick(l === 1 ? [4, 6] : [4, 5, 6, 8]), k = R.int(1, n - 1), [S, s1, w] = R.pick(SETPIC);
+      const ks = [...new Set([n - k, k + 1, k - 1, R.int(1, n - 1)].filter(x => x >= 1 && x <= n - 1 && x !== k))];
+      while (ks.length < 2){ const x = R.int(1, n - 1); if (x !== k && !ks.includes(x)) ks.push(x); }
+      const set = c => ({ ws:[{ t:'set', item:s1, marks:R.shuffle([...Array(n)].map((_, i) => i < c)) }] });
+      const L = letter(R, [set(k)], ks.slice(0, 3).map(set));
+      return { q:`Which set of ${S} shows ${fr(k, n)} ${w}?`, kind:'choice', a:L.ans[0], choices:L.cells.map(c => c.label), model:pics(L.cells),
+        hint:`The whole set is all ${n} ${S}. Find the set with ${k} ${w}.`, steps:[`${fr(k, n)}: ${n} ${S} in the set, ${k} of them ${w}.`, `Count the ${S} ${w} in each set.`, `Set ${L.ans[0]} has ${k} of ${n} ${w}.`] }; }),
+    // the same part shaded in each of several wholes: what is the total?
+    T(ALL, (R, l) => { const d = R.pick(l === 1 ? [2, 4] : [2, 3, 4, 6]), per = l === 3 && d > 3 ? R.int(1, 2) : 1, m = R.int(Math.floor(d / per) + 1, Math.min(8, Math.floor(2 * d / per) + 1)), n = m * per;
+      if (n % d === 0 || n <= d) return PIC_T[0](R, l);
+      const W = Math.floor(n / d), r = n % d, asImp = l > 1 && R.chance(.35), ans = asImp ? fr(n, d) : mx(n, d);
+      const ds = asImp ? [fr(per, d), fr(n, d * m <= 10 ? d * m : d + 1), fr(n - 1, d), fr(n + 1, d), fr(m, d)] : [`${W + 1} ${fr(r, d)}`, String(m), fr(per, d), `${W} ${fr(r + 1 < d ? r + 1 : r - 1, d)}`, `${W} ${fr(d - r, d)}`];
+      const cells = [...Array(m)].map(() => ({ ws:[{ t:'circ', d, on:range(0, per - 1) }] }));
+      return { q:`Each circle is 1 whole, and each is shaded to show ${fr(per, d)}. What is the total value of the shaded parts${asImp ? ', as a fraction' : ''}?`, kind:'choice', a:ans,
+        choices:choices(ans, R.shuffle(ds).filter(s => s !== '0' && !/ 0\//.test(s))), model:pics(cells, Math.min(m, 5)),
+        hint:`Count every shaded ${FNAME[d][0]}. ${d} ${FNAME[d][1]} make 1 whole.`,
+        steps:[`${m} circles × ${per} shaded = ${n} ${FNAME[d][1]}: ${fr(n, d)}.`, `${d} ${FNAME[d][1]} make 1 whole, so ${n} ${FNAME[d][1]} = ${W} ${pl(W, 'whole')} and ${r} left.`, `${fr(n, d)} = ${mx(n, d)}.`] }; }),
+    // choose two values for full wholes plus part of one
+    T(ALL, (R, l) => { const d = R.pick(l === 1 ? [2, 4] : [2, 3, 4]), W = R.int(1, l === 1 ? 2 : 3), r = R.int(1, d - 1), n = W * d + r, im = fr(n, d), mix = mx(n, d);
+      const pool = [`${W + 1} ${fr(r, d)}`, (W + 1) * d <= 10 ? fr(n, (W + 1) * d) : fr(n - 1, d), fr(n + 1, d), fr(W + r, d), `${W} ${fr(r, d * 2 <= 10 ? d * 2 : d + 1)}`, fr(n - 1, d)];
+      const proper = s2 => { const mm = /^(\d+) (\d+)\/(\d+)$/.exec(s2); return !mm || +mm[2] < +mm[3]; };
+      const wrong = [...new Set(pool)].filter(s2 => okFracs(s2) && proper(s2) && Math.abs(val(s2) - n / d) > 1e-9);
+      const cells = [...Array(W + 1)].map((_, i) => ({ ws:[{ t:'circ', d, on:range(0, (i < W ? d : r) - 1) }] }));
+      return { q:`Each circle is 1 whole. Choose the TWO values that the picture shows.`, kind:'multi', n:2, a:[im, mix], choices:[im, mix].concat(R.shuffle(wrong).slice(0, 3)), model:pics(cells, Math.min(W + 1, 4)),
+        hint:`One answer is a fraction greater than 1. The other is a mixed number. They are the same amount.`,
+        steps:[`${W} ${pl(W, 'circle is', 'circles are')} all shaded: ${W} ${pl(W, 'whole')} = ${fr(W * d, d)}.`, `The last circle shows ${fr(r, d)}.`, `${fr(W * d, d)} + ${fr(r, d)} = ${im}, and that is the same as ${mix}.`] }; }),
+    // choose two pictures that show n/d across two or three wholes
+    T(ALL, (R, l) => { const d = R.pick(l === 1 ? [3, 4] : [3, 4, 5, 6]), n = R.int(d + 1, (l === 1 ? 2 : R.pick([2, 3])) * d - 1);
+      const mFor = t => t > 2 * d ? 3 : R.pick(t > d ? [2, 2, 3] : [2]);
+      const cellOf = t => { const m = mFor(t), a = spread(R, t, m, d); return a ? { ws:a.map(x => ({ t:'circ', d, on:range(0, x - 1) })), plus:true, key:a.join(',') } : null; };
+      let c1 = cellOf(n), c2 = cellOf(n), tries = 0; while (c1 && c2 && c2.key === c1.key && tries++ < 20) c2 = cellOf(n);
+      if (!c1 || !c2 || c1.key === c2.key) return PIC_T[0](R, l);
+      const wrong = R.shuffle([n - 1, n + 1, n - 2, n + 2].filter(t => t > 0 && t <= 3 * d)).map(cellOf).filter(Boolean).slice(0, 4);
+      const L = letter(R, [c1, c2], wrong);
+      return { q:`Each circle is 1 whole. Which TWO choices show ${fr(n, d)}? Choose two answers.`, kind:'multi', n:2, a:L.ans, choices:L.cells.map(c => c.label), model:pics(L.cells),
+        hint:`${fr(n, d)} means ${n} shaded ${FNAME[d][1]} in all. Add up the shaded parts in each choice.`,
+        steps:[`${fr(n, d)} is ${n} ${FNAME[d][1]}.`, 'In each choice, add the shaded parts of every circle.', `Choices ${L.ans.join(' and ')} each have ${n} shaded ${FNAME[d][1]}.`] }; }),
+    // missing fraction on a labeled number line
+    T(ALL, (R, l) => { const d = R.pick(l === 1 ? [3, 4] : [3, 4, 5, 6, 8]), h = R.int(1, d - 1), ans = fr(h, d);
+      const ticks = range(1, d - 1).map(i => ({ x:i / d, label:i === h ? '' : fr(i, d), box:i === h }));
+      return { q:'Which fraction goes in the box on the number line?', kind:'choice', a:ans, choices:choices(ans, R.shuffle(lineDs(h, d)).concat(sameDen(h, d))),
+        model:{ type:'numberline', min:0, max:1, step:1 / d, label:1, points:[], ticks },
+        hint:`Read the fractions next to the box. Each tick adds 1/${d}.`, steps:[`Each jump is 1/${d}.`, `The box is ${h} ${pl(h, 'jump')} from 0.`, `So it is ${ans}.`] }; }),
+    // a point past 1 on a 0-to-2 number line
+    T(ALL, (R, l) => { const d = R.pick(l === 1 ? [2, 4] : [2, 3, 4, 5]), n = R.int(d + 1, 2 * d - 1), ans = fr(n, d);
+      return { q:'What is the fraction at point A?', kind:'choice', a:ans, choices:choices(ans, R.shuffle([fr(n, 2 * d), fr(n - d, d), fr(n + 1, d), fr(n - 1, d)]).concat(sameDen(n, d, 2 * d))), model:nl(2, d, [{ x:n / d, label:'A' }]),
+        hint:`Count the jumps from 0 to 1 only: that is the bottom number. Then count the jumps from 0 to A.`,
+        steps:[`From 0 to 1 there are ${d} jumps, so each jump is 1/${d} (not 1/${2 * d}: the line goes to 2).`, `From 0 to A is ${n} jumps.`, `So A is at ${ans}, the same as ${mx(n, d)}.`] }; })
+  ];
+  M['g3.fracpic'] = { name:'Fraction pictures (like the test)', unit:'g3u6', gen(R, lvl){ return run(PIC_T, R, lvl); } };
 })();
