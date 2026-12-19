@@ -25,23 +25,28 @@ let UID = 0; const uid = p => 'ch' + p + (++UID);
 // ================================================================ sound (synthesized, no files)
 const SND = {ctx: null, on: true, noise: null};
 function actx(){ try { if (!SND.ctx){ const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; SND.ctx = new C(); }
-  if (SND.ctx.state === 'suspended') SND.ctx.resume(); return SND.ctx; } catch (e) { return null; } }
+  // Safari can also leave it 'interrupted' (a call, Siri, the app sent to the background); only 'suspended' was woken
+  if (SND.ctx.state !== 'running'){ const p = SND.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return SND.ctx; } catch (e) { return null; } }
 // iPads only let a page make sound after a tap, so the first tap anywhere wakes the audio up
 ['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => { const c = actx(); if (c && c.state === 'running' && !SND.warm){ SND.warm = true; const o = c.createOscillator(), g = c.createGain(); g.gain.value = 0; o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + .02); } }, {capture: true, passive: true}));
 function noiseBuf(c){ if (SND.noise) return SND.noise; const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); let last = 0;
   for (let i = 0; i < d.length; i++){ const w = Math.random() * 2 - 1; last = (last + .02 * w) / 1.02; d[i] = w * .6 + last * 3.2; } return SND.noise = b; }
 function master(c){ if (!SND.out){ SND.out = c.createDynamicsCompressor(); SND.out.threshold.value = -14; SND.out.ratio.value = 4; const g = c.createGain(); g.gain.value = .8; SND.out.connect(g).connect(c.destination); } return SND.out; }
+// Each celebration's sounds go through a gain of its own, so closing it or tapping 🔇 silences what is already playing.
+// They were scheduled straight into the shared output, and a crowd roar went on for up to 3 s over the app.
+function bus(c){ if (!SND.bus){ SND.bus = c.createGain(); SND.bus.connect(master(c)); } return SND.bus; }
+function hush(){ const b = SND.bus, c = SND.ctx; if (b && c) b.gain.setTargetAtTime(0, c.currentTime, .04); }
 function nz(c, at, dur, type, freq, q, gain, att, rel, sweepTo){
   const s = c.createBufferSource(); s.buffer = noiseBuf(c); s.loop = true; const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, at); f.Q.value = q;
   if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, at + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(gain, at + att); g.gain.setValueAtTime(gain, at + Math.max(att, dur - rel)); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-  s.connect(f).connect(g).connect(master(c)); s.start(at, Math.random()); s.stop(at + dur + .05); return g; }
+  s.connect(f).connect(g).connect(bus(c)); s.start(at, Math.random()); s.stop(at + dur + .05); return g; }
 function tone(c, at, dur, type, f0, f1, gain, att, opt){
   const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, at); if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, at + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(gain, at + (att || .005)); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
   let node = o; if (opt && opt.lp){ const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = opt.lp; o.connect(f); node = f; }
   if (opt && opt.vib){ const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = opt.vib[0]; lg.gain.value = opt.vib[1]; l.connect(lg).connect(o.frequency); l.start(at); l.stop(at + dur + .05); }
-  node.connect(g).connect(master(c)); o.start(at); o.stop(at + dur + .05); }
+  node.connect(g).connect(bus(c)); o.start(at); o.stop(at + dur + .05); }
 const SFX = {
   kick(c, t){ tone(c, t, .2, 'sine', 170, 42, .9, .003); nz(c, t, .06, 'highpass', 1800, .7, .35, .002, .05); },
   net(c, t){ nz(c, t, .5, 'bandpass', 2400, .8, .4, .01, .4, 900); nz(c, t, .25, 'lowpass', 500, .7, .3, .005, .2); },
@@ -61,7 +66,7 @@ const SFX = {
   clap(c, t){ nz(c, t, .12, 'bandpass', 1700, 1.1, .7, .002, .1); nz(c, t + .012, .1, 'highpass', 3000, .7, .3, .002, .08); },
   chime(c, t){ [1318.5, 1568, 2093].forEach((f, i) => tone(c, t + i * .07, .7, 'sine', f, f, .12, .005)); },
 };
-function playSfx(name, at, arg){ if (!SND.on) return; const c = actx(); if (!c || c.state !== 'running') return; try { SFX[name](c, c.currentTime + (at || 0) + .01, arg); } catch (e) {} }
+function playSfx(name, arg){ if (!SND.on) return; const c = actx(); if (!c || c.state !== 'running') return; try { SFX[name](c, c.currentTime + .01, arg); } catch (e) {} }
 
 // ================================================================ the look a child picks
 const SKINS = ['#fbd9c0', '#efbb93', '#d29669', '#a46b44', '#6f452d'];
@@ -76,9 +81,12 @@ const KITS = {
 };
 const STYLES = ['short', 'spiky', 'curly', 'pony', 'long'];
 const BOOTS = ['#ff4f6d', '#ffd23f', '#3ee0b0', '#ffffff', '#ff8a3d', '#62a8ff'];
-function lookOf(o){ o = o || {}; const k = KITS[o.kit] || KITS.blue;
-  return Object.assign({}, k, {skin: SKINS[o.skin == null ? 1 : o.skin] || SKINS[1], hair: HAIRS[o.hairC == null ? 0 : o.hairC] || HAIRS[0],
-    style: STYLES.includes(o.style) ? o.style : 'short', num: String(o.num || 10), boot: BOOTS[(+o.num || 10) % BOOTS.length]}); }
+// A look the picker cannot make (hand-edited or damaged saved data) is drawn with the defaults. A number of -3 or 7.5,
+// a kit named 'constructor', or a colour index of 'length' threw, and My stats showed "This screen could not open".
+function lookOf(o){ o = o || {}; const k = Object.prototype.hasOwnProperty.call(KITS, o.kit) ? KITS[o.kit] : KITS.blue, col = (a, i, d) => typeof a[i] === 'string' ? a[i] : a[d];
+  let n = Math.round(+o.num); if (!(n >= 1 && n <= 99)) n = 10;
+  return Object.assign({}, k, {skin: col(SKINS, o.skin == null ? 1 : o.skin, 1), hair: col(HAIRS, o.hairC == null ? 0 : o.hairC, 0),
+    style: STYLES.includes(o.style) ? o.style : 'short', num: String(n), boot: BOOTS[n % BOOTS.length]}); }
 
 // ================================================================ drawing helpers
 // a tapered limb: two circles joined by straight sides
@@ -100,7 +108,7 @@ Part.prototype.detail = function(at){ return el('path', at, this.fi); };
 // ================================================================ a kid, drawn as a jointed figure
 // Angles are degrees from straight down; 90 points the way the kid faces, 180 points up.
 // Elbows bend forward (positive), knees bend back (negative). face: 0 focused, 1 smiling, 2 shouting.
-const STAND = {x:0, y:0, tor:180, head:0, aF:15, eF:25, aB:-15, eB:25, lF:4, kF:-4, lB:-4, kB:-4, fF:0, fB:0, face:1, pony:0};
+const STAND = {x:0, y:0, tor:180, head:0, aF:15, eF:25, aB:-15, eB:25, lF:4, kF:-4, lB:-4, kB:-4, fF:0, fB:0, face:1};
 const pose = o => Object.assign({}, STAND, o);
 const mixPose = (A, B, k) => { const o = {}; for (const key in A) o[key] = lerp(A[key], B[key] == null ? A[key] : B[key], k); for (const key in B) if (!(key in o)) o[key] = B[key]; return o; };
 function run(phase, extra){ const sn = Math.sin(phase);
@@ -210,12 +218,11 @@ Kid.prototype.set = function(P){
     Lg.stripe.setAttribute('d', 'M-3,-5 L6,0 L4,2 L-4,-2 Z'); Lg.stripe.setAttribute('transform', tfm);
     return {knee, ank};
   };
-  this.footB = leg(this.legB, P.lB, P.kB, P.fB); this.footF = leg(this.legF, P.lF, P.kF, P.fF);
+  leg(this.legB, P.lB, P.kB, P.fB); this.footF = leg(this.legF, P.lF, P.kF, P.fF);
   this.T.g.setAttribute('transform', `translate(${hip[0].toFixed(1)} ${hip[1].toFixed(1)}) rotate(${((180 - P.tor) * d).toFixed(1)}) scale(${d * s} ${s})`);
   this.num.setAttribute('transform', d < 0 ? 'translate(4 0) scale(-1 1)' : '');
   const hc = add(neck, v(P.tor + (P.head || 0) * .3, 22)); this.headAt = hc;
   this.H.g.setAttribute('transform', `translate(${hc[0].toFixed(1)} ${hc[1].toFixed(1)}) rotate(${(((180 - P.tor) - (P.head || 0)) * d).toFixed(1)}) scale(${d * s} ${s})`);
-  if (this.pony){ const t = `rotate(${(P.pony || 0).toFixed(1)} -16 -10)`; this.pony.tf(t); this.ponyHl.setAttribute('transform', t); }
   const face = P.face == null ? 1 : P.face, shout = face > 1.5;
   this.eyeO.style.display = shout ? 'none' : ''; this.eyeC.style.display = shout ? '' : 'none';
   this.brow.setAttribute('d', face < .5 ? 'M7,-11 L19,-8' : shout ? 'M7,-13 q6,-4 12,-1' : 'M7,-11 q6,-4 12,-1');
@@ -223,7 +230,6 @@ Kid.prototype.set = function(P){
   const gy = P.ground == null ? P.y + 70 * s : P.ground, lift = clamp((gy - (P.y + 70 * s)) / 110, 0, 1);
   this.shadow.setAttribute('cx', P.x + d * 4 * s); this.shadow.setAttribute('cy', gy + 4 * s); this.shadow.setAttribute('rx', (34 - lift * 16) * s); this.shadow.setAttribute('ry', (7.5 - lift * 3.5) * s);
   this.shadow.setAttribute('opacity', 1 - lift * .55);
-  this.hip = hip;
 };
 
 // ================================================================ shared scenery and effects
@@ -248,30 +254,46 @@ function defs(svg){
   <pattern id="chTex" width="14" height="10" patternUnits="userSpaceOnUse"><path d="M2,9 l1,-4 M7,8 l-1,-4 M11,9 l1,-3" stroke="#1a5e2a" stroke-width="1" opacity=".35"/><path d="M4,4 l1,-3 M10,3 l-1,-2" stroke="#7fd08a" stroke-width="1" opacity=".25"/></pattern>`;
 }
 const CROWD = ['#ff5d5d', '#ffd23f', '#2f6bff', '#ffffff', '#13a35c', '#ff8a3d', '#b07cff', '#5cc2f2', '#ff7eb6', '#e8312a'];
-// People in the stands. Each stretch of a row is painted once onto a small canvas (arms down and arms
-// up) and placed as one image, so a stadium of hundreds of fans costs the iPad a few dozen pictures.
+// People in the stands. A stretch of a row is painted onto a small canvas (arms down and arms up) and placed as one
+// image, so a stadium of hundreds of fans costs the iPad a few dozen pictures. Each row is painted in four versions
+// once and reused by every celebration after: painting every stretch afresh made 282 canvases (about 11 MB) a play,
+// most of the time the pop-up took to open, and Safari refuses a canvas once its canvas memory is used up.
+const CROWD_ART = {};
+function crowdArt(row, rows, r, blockW){
+  const key = [row, rows, r, blockW].join('|'); if (CROWD_ART[key]) return CROWD_ART[key];
+  const Q = 2, hgt = r * 7, dim = row / rows * .25, out = [];
+  for (let v = 0; v < 4; v++){
+    const ppl = []; for (let x = 4 + (row % 2) * r * 1.7; x < blockW; x += r * 3.3 + Math.random() * r * .7)
+      ppl.push({x: x + r * 2, c: pick(CROWD), sk: pick(SKINS), hair: Math.random() < .3 ? pick(HAIRS) : null, arm: Math.random() < .5, sign: Math.random() < .05 ? pick(['#ffd23f', '#ffffff', '#ff5d5d']) : null});
+    const paint = up => { const cv = document.createElement('canvas'); cv.width = (blockW + r * 4) * Q; cv.height = hgt * Q; const c = cv.getContext('2d'); if (!c) return ''; c.scale(Q, Q); const yy = r * 4;
+      ppl.forEach(p => { c.fillStyle = shade(p.c, -.25 - dim); c.beginPath(); c.moveTo(p.x - r * 1.45, yy + r * 2.6); c.bezierCurveTo(p.x - r * 1.4, yy + r * .4, p.x + r * 1.4, yy + r * .4, p.x + r * 1.45, yy + r * 2.6); c.fill();
+        if (up && p.arm){ c.strokeStyle = shade(p.c, -.2 - dim); c.lineWidth = r * .8; c.lineCap = 'round'; c.beginPath(); c.moveTo(p.x + r, yy + r); c.lineTo(p.x + r * 1.8, yy - r * 1.6); c.stroke(); c.beginPath(); c.moveTo(p.x - r, yy + r); c.lineTo(p.x - r * 1.6, yy - r * 1.4); c.stroke(); }
+        c.fillStyle = shade(p.sk, -.15 - dim); c.beginPath(); c.arc(p.x, yy - r * .1, r, 0, Math.PI * 2); c.fill();
+        if (p.hair){ c.fillStyle = shade(p.hair, -.1); c.beginPath(); c.arc(p.x, yy - r * .3, r * 1.02, Math.PI * 1.05, Math.PI * 1.95); c.fill(); }
+        if (up && p.sign){ c.fillStyle = p.sign; c.fillRect(p.x - r * 2.2, yy - r * 3.6, r * 4.4, r * 1.8); } });
+      let u = ''; try { u = cv.toDataURL(); } catch (e) {} cv.width = cv.height = 0; return u; };
+    out.push({down: paint(false), up: paint(true)});
+  }
+  if (out.every(a => a.down && a.up)) CROWD_ART[key] = out;     // a row that could not be painted is tried again next time
+  return out;
+}
 function crowd(world, y0, rows, gap, r, tone, blockW){
-  const blocks = [], Q = 2, hgt = r * 7;
-  for (let row = 0; row < rows; row++){ const y = y0 + row * gap, dim = row / rows * .25;
+  const blocks = [], hgt = r * 7;
+  for (let row = 0; row < rows; row++){ const y = y0 + row * gap, art = crowdArt(row, rows, r, blockW);
     el('rect', {x: -M, y: y + r * 2.2, width: W + 2 * M, height: Math.max(2, r * .7), fill: shade(tone, row % 2 ? .06 : -.04)}, world);
+    let prev = -1;
     for (let bx = -M; bx < W + M; bx += blockW){
-      const ppl = []; for (let x = bx + 4 + (row % 2) * r * 1.7; x < bx + blockW; x += r * 3.3 + Math.random() * r * .7)
-        ppl.push({x: x - bx + r * 2, c: pick(CROWD), sk: pick(SKINS), hair: Math.random() < .3 ? pick(HAIRS) : null, arm: Math.random() < .5, sign: Math.random() < .05 ? pick(['#ffd23f', '#ffffff', '#ff5d5d']) : null});
-      const paint = up => { const cv = document.createElement('canvas'); cv.width = (blockW + r * 4) * Q; cv.height = hgt * Q; const c = cv.getContext('2d'); c.scale(Q, Q); const yy = r * 4;
-        ppl.forEach(p => { c.fillStyle = shade(p.c, -.25 - dim); c.beginPath(); c.moveTo(p.x - r * 1.45, yy + r * 2.6); c.bezierCurveTo(p.x - r * 1.4, yy + r * .4, p.x + r * 1.4, yy + r * .4, p.x + r * 1.45, yy + r * 2.6); c.fill();
-          if (up && p.arm){ c.strokeStyle = shade(p.c, -.2 - dim); c.lineWidth = r * .8; c.lineCap = 'round'; c.beginPath(); c.moveTo(p.x + r, yy + r); c.lineTo(p.x + r * 1.8, yy - r * 1.6); c.stroke(); c.beginPath(); c.moveTo(p.x - r, yy + r); c.lineTo(p.x - r * 1.6, yy - r * 1.4); c.stroke(); }
-          c.fillStyle = shade(p.sk, -.15 - dim); c.beginPath(); c.arc(p.x, yy - r * .1, r, 0, Math.PI * 2); c.fill();
-          if (p.hair){ c.fillStyle = shade(p.hair, -.1); c.beginPath(); c.arc(p.x, yy - r * .3, r * 1.02, Math.PI * 1.05, Math.PI * 1.95); c.fill(); }
-          if (up && p.sign){ c.fillStyle = p.sign; c.fillRect(p.x - r * 2.2, yy - r * 3.6, r * 4.4, r * 1.8); } });
-        try { return cv.toDataURL(); } catch (e) { return ''; } };
-      const down = paint(false), upI = paint(true);
-      const img = el('image', {x: bx - r * 2, y: y - r * 4, width: blockW + r * 4, height: hgt, href: down, preserveAspectRatio:'none'}, world);
-      blocks.push({g: img, ph: Math.random() * 6.3, sp: rnd(8, 13), down, up: upI});
+      let v = (Math.random() * art.length) | 0; if (v === prev) v = (v + 1) % art.length; prev = v;   // never the same stretch twice side by side
+      const a = art[v]; if (!a.down || !a.up) continue;     // the canvas was refused: these stands stay empty
+      const img = el('image', {x: bx - r * 2, y: y - r * 4, width: blockW + r * 4, height: hgt, href: a.down, preserveAspectRatio:'none'}, world);
+      blocks.push({g: img, ph: Math.random() * 6.3, sp: rnd(8, 13), down: a.down, up: a.up, tf: ''});
     } }
   return blocks;
 }
-function cheerCrowd(blocks, t, on){ blocks.forEach(b => { const j = on ? Math.max(0, Math.sin(t * b.sp + b.ph)) * 5.5 * on : 0; b.g.setAttribute('transform', `translate(0 ${(-j).toFixed(1)})`);
-  const u = on > .3; if (b.armsOn !== u){ b.armsOn = u; b.g.setAttribute('href', u ? b.up : b.down); } }); }
+// a value is written only when it changes: before the goal every fan's 'translate(0 0)' was written again each frame
+function cheerCrowd(blocks, t, on){ const u = on > .3; blocks.forEach(b => { const j = on ? Math.max(0, Math.sin(t * b.sp + b.ph)) * 5.5 * on : 0, tf = j ? `translate(0 ${(-j).toFixed(1)})` : '';
+  if (b.tf !== tf){ b.tf = tf; b.g.setAttribute('transform', tf); }
+  if (b.armsOn !== u){ b.armsOn = u; b.g.setAttribute('href', u ? b.up : b.down); } }); }
 // camera flashes popping in the stands
 function Flashes(world, n, y0, y1){ this.ps = []; for (let i = 0; i < n; i++){ const g = el('g', {opacity: 0}, world);
   el('circle', {r: 9, fill:'url(#chGlow)'}, g); el('path', {d:'M0,-7 L1.2,-1.2 L7,0 L1.2,1.2 L0,7 L-1.2,1.2 L-7,0 L-1.2,-1.2 Z', fill:'#fff'}, g);
@@ -347,17 +369,23 @@ Burst.prototype.at = function(x, y, k){ if (k <= 0 || k >= 1){ this.g.setAttribu
   this.g.setAttribute('opacity', (1 - k).toFixed(2)); this.g.setAttribute('transform', `translate(${x} ${y}) scale(${(.4 + easeO(k) * 1.3).toFixed(2)}) rotate(${(k * 40).toFixed(0)})`);
   this.ring.setAttribute('cx', x); this.ring.setAttribute('cy', y); this.ring.setAttribute('r', (8 + easeO(k) * 60).toFixed(1)); this.ring.setAttribute('opacity', ((1 - k) * .9).toFixed(2)); this.ring.setAttribute('stroke-width', (6 * (1 - k) + .5).toFixed(1)); };
 
+// Confetti and turf puffs were moved a step every frame, so at 30 frames a second (Safari in Low Power Mode) they fell at
+// half speed against the rest of the scene. frames() says how many 60ths of a second of the scene's clock have passed
+// since this one last moved (CLOCK is set as each frame is drawn). The still picture (reduced motion) is drawn from
+// frames 1/30 s apart and moves them one step each (PER 30), so it keeps the look it had: the confetti caught mid-fall.
+let CLOCK = 0, PER = 60;
+const frames = o => { const f = o.lt == null ? 1 : clamp((CLOCK - o.lt) * PER, 0, 4); o.lt = CLOCK; return f; };
 // puffs of dust and grass
 function Puffs(layer, col){ this.ps = []; this.layer = layer; this.col = col || '#d9f2c8'; }
 Puffs.prototype.emit = function(x, y, n, spread){ for (let i = 0; i < n; i++){ const e = el('circle', {fill: i % 3 ? this.col : '#7ccf7f', opacity: 0}, this.layer);
   this.ps.push({e, x, y, vx: rnd(-1, 1) * (spread || 3), vy: rnd(-3.5, -1), r: rnd(2.5, 6), life: 0, max: rnd(22, 40)}); } };
-Puffs.prototype.step = function(){ this.ps = this.ps.filter(p => { p.life++; p.x += p.vx; p.y += p.vy; p.vy += .18; p.vx *= .96; const k = p.life / p.max;
+Puffs.prototype.step = function(){ const f = frames(this); this.ps = this.ps.filter(p => { p.life += f; p.x += p.vx * f; p.y += p.vy * f; p.vy += .18 * f; p.vx *= Math.pow(.96, f); const k = p.life / p.max;
   if (k >= 1){ p.e.remove(); return false; } p.e.setAttribute('cx', p.x.toFixed(1)); p.e.setAttribute('cy', p.y.toFixed(1)); p.e.setAttribute('r', (p.r * (1 + k)).toFixed(1)); p.e.setAttribute('opacity', ((1 - k) * .8).toFixed(2)); return true; }); };
 
 function Confetti(layer, n, o){ o = o || {}; this.ps = []; const cols = o.cols || ['#ffd23f', '#ff5d5d', '#2f6bff', '#13a35c', '#ffffff', '#b07cff', '#ff8a3d'];
   for (let i = 0; i < n; i++){ const c = cols[i % cols.length], shp = i % 4 === 0 ? el('circle', {r: rnd(3, 5), fill: c, opacity: 0}, layer) : i % 5 === 1 ? el('path', {d:'M-6,0 q3,-5 6,0 t6,0', stroke: c, 'stroke-width': 2.6, fill:'none', opacity: 0}, layer) : el('rect', {x: -4, y: -6, width: rnd(6, 10), height: rnd(10, 15), rx: 1.5, fill: c, opacity: 0}, layer);
     this.ps.push({e: shp, x: rnd(-20, W + 20), y: rnd(-160, -10), vx: rnd(-1.4, 1.4), vy: rnd(1.5, 4), r: rnd(0, 360), vr: rnd(-14, 14), sw: rnd(0, 6.3)}); } }
-Confetti.prototype.step = function(on){ if (!on) return; this.ps.forEach(p => { p.vy = Math.min(p.vy + .25, 4.2); p.x += p.vx + Math.sin(p.sw += .11) * 1.3; p.vx *= .98; p.y += p.vy; p.r += p.vr;
+Confetti.prototype.step = function(on){ const f = frames(this); if (!on) return; this.ps.forEach(p => { p.vy = Math.min(p.vy + .25 * f, 4.2); p.x += (p.vx + Math.sin(p.sw += .11 * f) * 1.3) * f; p.vx *= Math.pow(.98, f); p.y += p.vy * f; p.r += p.vr * f;
   if (p.y > H + 30) return; p.e.setAttribute('opacity', 1); p.e.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.r.toFixed(0)}) scale(1 ${Math.cos(p.sw * 1.7).toFixed(2)})`); }); };
 
 function Firework(layer, x, y, col){ this.g = el('g', {}, layer); this.x = x; this.y = y; this.rays = [];
@@ -445,8 +473,7 @@ function sceneGoal(world, ui, look){
   const strike = pose({x: foot - 42, y: ground - 86, tor:192, lF:82, kF:-6, lB:10, kB:-14, aF:-84, eF:12, aB:98, eB:10, head:-2, face:0});
   const follow = pose({x: foot - 30, y: ground - 84, tor:186, lF:34, kF:-34, lB:-4, kB:-12, aF:-34, eF:40, aB:44, eB:40, head:6, face:2});
   // sounds are on the real clock; the strike lands at about 1.25s real, the net at about 2.1s
-  const realOf = tau => { let lo = 0, hi = 10; for (let i = 0; i < 40; i++){ const m = (lo + hi) / 2; if (warp(m, slow) < tau) lo = m; else hi = m; } return lo; };
-  return {dur: 6.8, sounds: [[realOf(tk) - .02, 'kick'], [realOf(ti) - .02, 'net'], [realOf(ti), 'roar', 4.4], [realOf(ti) + .15, 'whistle']], frame(rt){
+  return {dur: 6.8, sounds: [[realOf(slow, tk) - .02, 'kick'], [realOf(slow, ti) - .02, 'net'], [realOf(slow, ti), 'roar', 4.4], [realOf(slow, ti) + .15, 'whistle']], frame(rt){
     const t = warp(rt, slow), dt = lastT < 0 ? 0 : t - lastT; lastT = t;
     let P;
     if (t < 1.0) P = run0(t);
@@ -607,9 +634,8 @@ function sceneSwish(world, ui, look){
   const gy = 472, sx0 = 250, tr0 = .8, ta = 1.95;
   const cam = new Cam([[0, 300, 360, 1.35], [.8, 300, 300, 1.25], [1.4, 500, 250, 1.15], [1.95, hx - 30, hy + 20, 1.6], [2.4, 520, 280, 1.3], [3.4, 400, 280, 1.06]]);
   const slow = [[1.55, .4], [2.15, 1]];
-  const realOf = tau => { let lo = 0, hi = 10; for (let i = 0; i < 40; i++){ const m = (lo + hi) / 2; if (warp(m, slow) < tau) lo = m; else hi = m; } return lo; };
   let swish = null, last = -1;
-  return {dur: 6.0, sounds: [[.2, 'bounce'], [.85, 'whoosh'], [realOf(ta + .12), 'swish'], [realOf(ta + .14), 'roar', 3.8], [realOf(ta + .3), 'chime']], frame(rt){
+  return {dur: 6.0, sounds: [[.2, 'bounce'], [.85, 'whoosh'], [realOf(slow, ta + .12), 'swish'], [realOf(slow, ta + .14), 'roar', 3.8], [realOf(slow, ta + .3), 'chime']], frame(rt){
     const t = warp(rt, slow), dt = last < 0 ? 0 : t - last; last = t;
     let P;
     const set = pose({x: sx0, y: gy - 80, tor:174, aF:150, eF:-112, aB:140, eB:-102, lF:24, kF:-52, lB:-8, kB:-48, head:14, face:0, ground: gy});
@@ -648,7 +674,7 @@ const bez2 = (a, c, b, u) => [(1-u)*(1-u)*a[0] + 2*(1-u)*u*c[0] + u*u*b[0], (1-u
 const bez3 = (a, c1, c2, b, u) => { const v = 1 - u; return [v*v*v*a[0] + 3*v*v*u*c1[0] + 3*v*u*u*c2[0] + u*u*u*b[0], v*v*v*a[1] + 3*v*v*u*c1[1] + 3*v*u*u*c2[1] + u*u*u*b[1]]; };
 const realOf = (slow, tau) => { let lo = 0, hi = 12; for (let i = 0; i < 40; i++){ const m = (lo + hi) / 2; if (warp(m, slow) < tau) lo = m; else hi = m; } return lo; };
 // the jump-for-joy pose every scorer ends on
-function celeb(k, x, ground, s, dir){ const j = Math.abs(Math.sin(k * 5.4)); return pose({x, y: ground - 74 * s - j * 46, tor:186, aF:126 + Math.sin(k * 10.8) * 12, eF:-20, aB:240 - Math.sin(k * 10.8) * 12, eB:18, lF:14 + j * 16, kF:-28 - j * 46, lB:-10 - j * 10, kB:-36 - j * 44, head:24, face:2, ground}); }
+function celeb(k, x, ground, s){ const j = Math.abs(Math.sin(k * 5.4)); return pose({x, y: ground - 74 * s - j * 46, tor:186, aF:126 + Math.sin(k * 10.8) * 12, eF:-20, aB:240 - Math.sin(k * 10.8) * 12, eB:18, lF:14 + j * 16, kF:-28 - j * 46, lB:-10 - j * 10, kB:-36 - j * 44, head:24, face:2, ground}); }
 // a goal seen from the side: back net that ripples, side and roof net, front frame drawn last
 function Goal(world, gx0, gx1, gyT, gyB){
   const dx = 32, dy = -22; Object.assign(this, {gx0, gx1, gyT, gyB, dx, dy}); this.bulge = null;
@@ -764,7 +790,7 @@ function sceneBicycle(world, ui, look){
   const cam = new Cam([[0, 260, 300, 1.12], [.75, x0 - 10, 330, 1.35], [tc, contact[0], contact[1] + 60, 1.65], [ti, impact.x - 20, impact.y + 30, 1.55], [2.2, 420, 330, 1.3], [3.4, 400, 268, 1.06]]);
   const slow = [[.72, .28], [1.2, .7], [1.5, 1]];
   let last = -1;
-  return {dur: 6.8, sounds: [[.15, 'whoosh'], [realOf(slow, tc) - .02, 'kick'], [realOf(slow, 1.5), 'thud'], [realOf(slow, ti) - .02, 'net'], [realOf(slow, ti), 'roar', 4.4], [realOf(slow, ti) + .15, 'whistle']], frame(rt){
+  return {dur: 6.8, sounds: [[.15, 'whoosh'], [realOf(slow, tc) - .02, 'kick'], [realOf(slow, 1.5), 'bounce'], [realOf(slow, ti) - .02, 'net'], [realOf(slow, ti), 'roar', 4.4], [realOf(slow, ti) + .15, 'whistle']], frame(rt){
     const t = warp(rt, slow), dt = last < 0 ? 0 : t - last; last = t;
     kid.set(kidAt(t));
     if (dt > 0 && t >= .5 && t - dt < .5) puffs.emit(x0, sg + 4, 8, 3);
@@ -860,18 +886,18 @@ function sceneTeam(world, ui, look){
   let last = -1;
   return {dur: 6.2, sounds: [[.1, 'roar', 5.6], [realOf(slow, tc) - .02, 'clap'], [realOf(slow, tc) + .3, 'whistle']], frame(rt){
     const t = warp(rt, slow), dt = last < 0 ? 0 : t - last; last = t;
-    const jump = (x, ph, sc, dir, k) => { const j = Math.abs(Math.sin(k * 5.2 + ph)); return pose({x, y: gy - 74 * sc - j * 40, tor:184, aF:136 + Math.sin(k * 10 + ph) * 14, eF:-16, aB:232, eB:16, lF:12 + j * 14, kF:-26 - j * 42, lB:-10, kB:-30 - j * 40, head:24, face:2, ground: gy}); };
+    const jump = (x, ph, sc, k) => { const j = Math.abs(Math.sin(k * 5.2 + ph)); return pose({x, y: gy - 74 * sc - j * 40, tor:184, aF:136 + Math.sin(k * 10 + ph) * 14, eF:-16, aB:232, eB:16, lF:12 + j * 14, kF:-26 - j * 42, lB:-10, kB:-30 - j * 40, head:24, face:2, ground: gy}); };
     mates.forEach((m, i) => { let P;
       if (t < 1.0) P = run(t * 13 + m.ph, {x: lerp(m.x0, m.x1, easeO(seg(t, 0, 1.0))), y: gy - 74 * s0 - Math.abs(Math.sin(t * 13 + m.ph)) * 5, face:2, head:16, ground: gy});
       else if (i === 2 && t < 1.7){ const up = pose({x: m.x1, y: gy - 74 * s0, tor:180, head:20, aF:176, eF:-10, aB:-20, eB:30, face:2, ground: gy}), hit = Object.assign({}, up, {aF:128, eF:-4});
         P = t < tc - .1 ? mixPose(run(13 + m.ph, {x: m.x1, y: gy - 74 * s0, ground: gy}), up, easeO(seg(t, 1.0, tc - .1))) : mixPose(up, hit, easeIO(seg(t, tc - .1, tc))); }
-      else P = jump(m.x1, m.ph, s0, m.dir, t - 1.0);
+      else P = jump(m.x1, m.ph, s0, t - 1.0);
       m.k.set(P); });
     let P;
-    if (t < 1.0) P = jump(kx, 0, s, 1, t);
+    if (t < 1.0) P = jump(kx, 0, s, t);
     else if (t < 1.7){ const up = pose({x: kx, y: gy - 74 * s, tor:180, head:20, aF:176, eF:-10, aB:-20, eB:30, face:2, ground: gy}), hit = Object.assign({}, up, {aF:128, eF:-4});
-      P = t < tc - .1 ? mixPose(jump(kx, 0, s, 1, 1.0), up, easeO(seg(t, 1.0, tc - .1))) : mixPose(up, hit, easeIO(seg(t, tc - .1, tc))); }
-    else P = jump(kx, .8, s, 1, t - 1.7);
+      P = t < tc - .1 ? mixPose(jump(kx, 0, s, 1.0), up, easeO(seg(t, 1.0, tc - .1))) : mixPose(up, hit, easeIO(seg(t, tc - .1, tc))); }
+    else P = jump(kx, .8, s, t - 1.7);
     kid.set(P);
     if (t < 1.0 && Math.floor(t * 8) !== Math.floor((t - dt) * 8)) mates.forEach(m => puffs.emit(lerp(m.x0, m.x1, easeO(seg(t, 0, 1.0))), gy, 2, 2));
     const hx = (kid.handF[0] + mates[2].k.handF[0]) / 2, hy = (kid.handF[1] + mates[2].k.handF[1]) / 2;
@@ -890,7 +916,7 @@ function soccerPick(){ const opts = SOCCER.filter(k => k !== lastSoccer); return
 
 // ================================================================ the pop-up
 const CSS = `.cheer-ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(5,9,26,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:chFade .25s ease-out}
-.cheer-card{position:relative;width:min(780px,100%);border-radius:30px;overflow:hidden;background:#0a1233;box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 0 3px #ffd23f,0 0 0 7px rgba(255,210,63,.25);animation:chPop .5s cubic-bezier(.2,1.35,.4,1)}
+.cheer-card{position:relative;width:min(780px,100%);width:min(780px,100%,calc((100dvh - 120px) * 1.6));border-radius:30px;overflow:hidden;background:#0a1233;box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 0 3px #ffd23f,0 0 0 7px rgba(255,210,63,.25);animation:chPop .5s cubic-bezier(.2,1.35,.4,1)}
 .cheer-card svg{display:block;width:100%;height:auto;aspect-ratio:8/5;background:#0a1233}
 .cheer-cap{display:flex;align-items:center;gap:14px;padding:14px 18px 16px;background:linear-gradient(180deg,#1c2c70,#0f1844);color:#fff;border-top:2px solid rgba(255,210,63,.55)}
 .cheer-cap b{display:block;font-family:var(--display,system-ui);font-size:1.5rem;line-height:1.15;letter-spacing:.2px}
@@ -907,8 +933,8 @@ function build(kind, o){
   el('rect', {x:0, y:0, width:W, height:H, fill:'url(#chVig)', 'pointer-events':'none'}, svg);
   svg.appendChild(ui);
   if (kind === 'soccer') kind = soccerPick();
-  const sc = (SCENES[kind] || sceneGoal)(world, ui, lookOf(o.look));
-  const frame = t => { const c = sc.frame(t) || {x: W / 2, y: H / 2, z: 1}; const z = Math.max(1, c.z || 1), hw = W / 2 / z, hh = H / 2 / z;
+  const sc = (Object.prototype.hasOwnProperty.call(SCENES, kind) ? SCENES[kind] : sceneGoal)(world, ui, lookOf(o.look));
+  const frame = t => { CLOCK = t; const c = sc.frame(t) || {x: W / 2, y: H / 2, z: 1}; const z = Math.max(1, c.z || 1), hw = W / 2 / z, hh = H / 2 / z;
     const x = clamp(c.x, hw - M * .9, W - hw + M * .9), y = clamp(c.y, hh - M * .9, H - hh + M * .9);
     camG.setAttribute('transform', `translate(${W / 2} ${H / 2}) scale(${z.toFixed(4)}) translate(${(-x).toFixed(2)} ${(-y).toFixed(2)})`); };
   return {svg, sc, frame};
@@ -917,30 +943,54 @@ function play(kind, o){
   o = o || {};
   if (open) return false; // one at a time; the first one wins
   if (!document.getElementById('cheerCss')){ const st = document.createElement('style'); st.id = 'cheerCss'; st.textContent = CSS; document.head.appendChild(st); }
-  const ov = document.createElement('div'); ov.className = 'cheer-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', o.title || 'Celebration');
+  // A scene that cannot be built answers false, and the app shows confetti instead. It threw into whatever screen
+  // asked: Safari refuses a canvas once its canvas memory is used up, and a perfect math set then showed
+  // "This screen could not open".
+  let B; try { B = build(kind, o); B.frame(0); } catch (e) { return false; }
+  const ov = document.createElement('div'); ov.className = 'cheer-ov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', o.title || 'Celebration');
   const card = document.createElement('div'); card.className = 'cheer-card'; ov.appendChild(card);
-  const B = build(kind, o); card.appendChild(B.svg);
-  SND.on = o.sound !== false;
-  const snd = document.createElement('button'); snd.type = 'button'; snd.className = 'cheer-snd'; snd.setAttribute('aria-label', 'Sound on or off'); snd.textContent = SND.on ? '🔊' : '🔇';
-  snd.addEventListener('click', e => { e.stopPropagation(); SND.on = !SND.on; snd.textContent = SND.on ? '🔊' : '🔇'; if (o.onSound) o.onSound(SND.on); });
+  card.appendChild(B.svg);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  SND.on = o.sound !== false; SND.bus = null;
+  const snd = document.createElement('button'); snd.type = 'button'; snd.className = 'cheer-snd'; snd.setAttribute('aria-label', 'Sound'); snd.setAttribute('aria-pressed', String(SND.on)); snd.textContent = SND.on ? '🔊' : '🔇';
+  snd.addEventListener('click', e => { e.stopPropagation(); SND.on = !SND.on; snd.textContent = SND.on ? '🔊' : '🔇'; snd.setAttribute('aria-pressed', String(SND.on));
+    if (!SND.on) hush(); else if (SND.bus && SND.ctx) SND.bus.gain.setTargetAtTime(1, SND.ctx.currentTime, .03);
+    if (o.onSound) o.onSound(SND.on); });
+  snd.hidden = still;   // the still picture makes no sound: the button only changed the saved choice
   card.appendChild(snd);
   const cap = document.createElement('div'); cap.className = 'cheer-cap';
   const tx = document.createElement('div'); const b = document.createElement('b'); b.textContent = o.title || 'Great job!'; const sp = document.createElement('span'); sp.textContent = o.sub || ''; tx.append(b, sp);
   const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = o.button || 'Keep going ▶';
   cap.append(tx, btn); card.appendChild(cap);
+  const born = performance.now();
   document.body.appendChild(ov);
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const sounds = (B.sc.sounds || []).slice().sort((a, b) => a[0] - b[0]);
-  let t0 = null, raf = 0, done = false, si = 0;
-  const close = () => { if (done) return; done = true; cancelAnimationFrame(raf); clearTimeout(auto); ov.style.transition = 'opacity .22s'; ov.style.opacity = '0'; setTimeout(() => { ov.remove(); open = null; if (o.onClose) o.onClose(); }, 220); };
-  const step = now => { if (done) return; if (t0 == null) t0 = now; const t = Math.min((now - t0) / 1000, B.sc.dur + 30);
-    while (si < sounds.length && sounds[si][0] <= t){ const s = sounds[si++]; playSfx(s[1], 0, s[2]); }
+  const HOLD = 10;    // seconds a celebration stays up when nobody taps
+  let t0 = null, last = 0, raf = 0, done = false, si = 0, auto = 0;
+  // a hardware keyboard: Escape closes, and Tab stays on the pop-up's two buttons
+  const keys = e => { if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); }
+    else if (e.key === 'Tab'){ e.preventDefault(); e.stopPropagation(); const f = [snd, btn].filter(x => !x.hidden), i = f.indexOf(document.activeElement); f[(i + (e.shiftKey ? f.length - 1 : 1) + f.length) % f.length].focus(); } };
+  const close = () => { if (done) return; done = true; cancelAnimationFrame(raf); clearTimeout(auto); document.removeEventListener('keydown', keys, true);
+    const bs = SND.bus; hush(); SND.bus = null; if (bs) setTimeout(() => { try { bs.disconnect(); } catch (e) {} }, 400);
+    ov.style.transition = 'opacity .22s'; ov.style.opacity = '0'; setTimeout(() => { ov.remove(); open = null; if (o.onClose) o.onClose(); }, 220); };
+  // The scene keeps its own clock, which stops while no frames come (the app sent to the background, the screen
+  // locked), and the celebration closes by it. It went by the wall clock: back within 10 s the scene had jumped ahead
+  // and every sound that fell due played at once, and after 10 s it had closed unseen.
+  const step = now => { if (done) return;
+    if (t0 == null) t0 = now; else if (now - last > 250) t0 += now - last - 17;
+    last = now; const t = (now - t0) / 1000;
+    if (t >= HOLD){ close(); return; }
+    while (si < sounds.length && sounds[si][0] <= t){ const s = sounds[si++]; playSfx(s[1], s[2]); }
     try { B.frame(t); } catch (e) { close(); return; } raf = requestAnimationFrame(step); };
-  if (o.at != null){ for (let q = 0; q <= o.at; q += 1 / 60) B.frame(q); }
-  else if (still){ for (let q = 0; q <= B.sc.dur - .5; q += 1 / 30) B.frame(q); }
-  else raf = requestAnimationFrame(step);
-  ov.addEventListener('click', e => { if (e.target === snd) return; close(); }); btn.focus({preventScroll: true});
-  const auto = setTimeout(close, (o.hold || 10) * 1000);
+  try {
+    if (still){ PER = 30; try { for (let q = 0; q <= B.sc.dur - .5; q += 1 / 30) B.frame(q); } finally { PER = 60; } auto = setTimeout(close, HOLD * 1000); }
+    else raf = requestAnimationFrame(step);
+  } catch (e) { ov.remove(); return false; }     // a still picture that cannot be drawn: it covered the app and ignored taps
+  // The tap that earns a celebration can be the first half of a double tap (the end of a perfect math set, the
+  // spelling finish, the last treasure of a set): the second half landed on the new pop-up and closed it unseen.
+  ov.addEventListener('click', e => { if (e.target === snd || performance.now() - born < 450) return; close(); });
+  document.addEventListener('keydown', keys, true);
+  btn.focus({preventScroll: true});
   open = {close};
   return true;
 }
@@ -953,5 +1003,5 @@ function portrait(o, size){
   new SoccerBall(svg, 10).at(118, 177, 20);
   return svg;
 }
-window.Cheer = {SCENES: Object.keys(SCENES), play, portrait, KITS, SKINS, HAIRS, STYLES, isOpen: () => !!open, close: () => open && open.close()};
+window.Cheer = {play, portrait, KITS, SKINS, HAIRS, isOpen: () => !!open};
 })();

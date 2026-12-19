@@ -9,7 +9,7 @@
   const eBack = t => { t = clamp(t, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
   const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const mkCanvas = (w, h, d) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * d)); c.height = Math.max(1, Math.round(h * d)); const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); return [c, x]; };
-  const rrPath = (x, X, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); x.beginPath(); x.moveTo(X + r, y); x.arcTo(X + w, y, X + w, y + h, r); x.arcTo(X + w, y + h, X, y + h, r); x.arcTo(X, y + h, X, y, r); x.arcTo(X, y, X + w, y, r); x.closePath(); };
+  const rrPath = (x, X, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); x.beginPath(); x.moveTo(X + r, y); x.arcTo(X + w, y, X + w, y + h, r); x.arcTo(X + w, y + h, X, y + h, r); x.arcTo(X, y + h, X, y, r); x.arcTo(X, y, X + w, y, r); x.closePath(); };
   // a soft blurred blob of a path (a cast shadow); canvas filters are not on every iPad, so this uses an offset shadow
   const soft = (x, d, blur, col, path) => { x.save(); x.shadowColor = col; x.shadowBlur = blur * d; x.shadowOffsetX = 10000 * d; x.translate(-10000, 0); x.fillStyle = '#000'; path(); x.fill(); x.restore(); };
   // wood: a gradient plank with grain lines and a knot or two (drawn once into a cached layer)
@@ -68,7 +68,7 @@
     const btn = (cls, txt, fn) => { const b = mk('button', cls, txt); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
     let countRaf = 0;
     const open = () => { cancelAnimationFrame(countRaf); ov.innerHTML = ''; ov.style.display = 'flex'; const c = mk('div', 'bbcard'); ov.appendChild(c); return c; };
-    const seg = (g, onPaint) => {
+    const seg = g => {
       const wrap = mk('div', ''); wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:center';
       wrap.appendChild(mk('div', 'bblab', g.label)); const row = mk('div', 'bbseg');
       const bs = g.options.map(o => { const b = btn('', o.label, () => { g.value = o.value; paint(); if (g.onChange) g.onChange(o.value); }); row.appendChild(b); return [b, o.value]; });
@@ -120,7 +120,6 @@
         if (o.menu) c.appendChild(btn('bb2nd', 'Change players', o.menu));
       },
       hide(){ cancelAnimationFrame(countRaf); ov.style.display = 'none'; ov.innerHTML = ''; },
-      isOpen: () => ov.style.display !== 'none',
       kill(){ cancelAnimationFrame(countRaf); }
     };
     return ui;
@@ -219,8 +218,7 @@
     k.clearTimers = () => { tms.forEach(clearTimeout); tms.clear(); };
     k.pt = e => { const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
     k.ui = bbUI(el, api);
-    k.hideMenu = () => k.ui.hide(); k.menuOpen = () => k.ui.isOpen();
-    k.rr = (x, y, w, h, r) => rrPath(cx, x, y, w, h, r);
+    k.hideMenu = () => k.ui.hide();
     k.pill = (label, value, X, y, align, dot, size, extra) => pill(cx, X, y, label, value, align, dot, size, extra);
     k.cleanup = () => { dead = true; cancelAnimationFrame(raf); frameFn = null; k.clearTimers(); k.ui.kill(); offs.forEach(f => f()); offs.length = 0; if (ro) ro.disconnect(); el.innerHTML = ''; };
     size();
@@ -263,19 +261,23 @@
             for (const j of w.line){ const p = cellC(j); J.burst(p.x, p.y, 12, ['#fde047', '#fff7c2', COL[w.who].l], 'star', 260, 0.9); } });
         } else J.text('Tie!', G.x + G.s / 2, G.y + G.s / 2, {size:52, col:'#e2e8f0', life:1.2});
         const done = wins[0] >= 3 || wins[1] >= 3 || games >= 5;
+        // A series is saved the moment it is decided; only its card waits. Saved inside the timer, a child who left in
+        // those 1.5 s lost the series: not counted, and not recorded as a best.
+        const res = done && opt.players === 1 ? saveQuiet(api, wins[0], false) : null;
         k.after(1500, () => {
-          if (done){ seriesOver(); return; }
+          if (done){ seriesOver(res); return; }
           const [a, b] = names(), head = w.who < 0 ? "It's a tie!" : w.who === 0 ? (opt.players === 1 ? 'You win this game!' : a + ' wins this game!') : (opt.players === 1 ? 'The computer wins this game' : b + ' wins this game!');
           starter = 1 - starter;
           k.ui.between({icon:w.who < 0 ? '🤝' : w.who === 0 ? '🎉' : (opt.players === 1 ? '🤖' : '🎉'), title:head, vs:[{text:a + ' ' + wins[0], color:COL[0].l}, {text:wins[1] + ' ' + b, color:COL[1].l}], sub:'Game ' + (games + 1) + ' of 5 is next', onGo:() => { k.hideMenu(); newGame(); }});
         });
       }
-      function seriesOver(){
+      function seriesOver(res){
         state = 'end'; const [a, b] = names(), won = wins[0] > wins[1];
         const head = won ? (opt.players === 1 ? 'You won the series!' : a + ' wins the series!') : wins[1] > wins[0] ? (opt.players === 1 ? 'The computer won this time' : b + ' wins the series!') : 'The series is a tie!';
         const vs = [{text:a + ' ' + wins[0], color:COL[0].l}, {text:wins[1] + ' ' + b, color:COL[1].l}];
         if (opt.players === 1){
-          const res = saveQuiet(api, wins[0], won); if (won && !res.isBest) api.confetti(50);
+          // a won series gets confetti: the shell's on a new best (held back when it was saved), the game's own otherwise
+          if (won) api.confetti(res.isBest ? 60 : 50);
           k.ui.end({icon:won ? '🏆' : wins[0] === wins[1] ? '🤝' : '🤖', title:head, stars:Math.min(3, wins[0]), score:wins[0], scoreLabel:'Your wins', res, vs, line:draws ? draws + ' tie game' + (draws > 1 ? 's' : '') : '', again:beginSeries, menu:startScreen});
         } else { if (wins[0] !== wins[1]) api.confetti(50); k.ui.end({icon:wins[0] === wins[1] ? '🤝' : '🏆', title:head, vs, line:draws ? draws + ' tie game' + (draws > 1 ? 's' : '') : '', again:beginSeries, menu:startScreen}); }
       }
@@ -349,9 +351,6 @@
       k.on(k.cv, 'pointermove', e => { if (humanTurn() && e.buttons) hoverCell = cellAt(k.pt(e)); });
       k.on(k.cv, 'pointerup', e => { if (!humanTurn()) { hoverCell = -1; return; } const i = cellAt(k.pt(e)); hoverCell = -1; if (i >= 0) place(i); });
       k.on(k.cv, 'pointercancel', () => { hoverCell = -1; });
-      // for automated tests: screen points of the cells a person may tap now
-      el._st = () => state;
-      el._test = () => { const r = k.cv.getBoundingClientRect(); return humanTurn() ? empty(board).map(i => ({x:r.left + G.x + (i % 3 + 0.5) * G.c, y:r.top + G.y + (Math.floor(i / 3) + 0.5) * G.c})) : []; };
       function drawPiece(i){
         const who = board[i], p = cellC(i), age = k.now - born[i], s = G.c, FALL = 0.26;
         let sc = 1, yo = 0, sx = 1, sy = 1, sa = 1;
@@ -392,7 +391,7 @@
       }
       k.frame(draw);
       startScreen();
-      return () => { delete el._test; delete el._st; k.cleanup(); };
+      return () => k.cleanup();
     }
   };
 })();

@@ -306,7 +306,6 @@
       const g = {mode: 'start', phase: 'aim', time: 0, casts: 0, score: 0, caught: [], msg: null, drag: null, power: 0,
         bob: {x: 0, y: 0}, hook: {x: 0, y: 0, ty: 0}, fly: 0, fish: null, sp: null, phT: 0, nibbles: 0, dip: 0,
         reel: null, ambient: [], bubbles: [], ripples: [], pending: null, hold: false, waitT: 0, jump: null};
-      el.__fish = g; // read-only peek for automated tests
       for (let i = 0; i < 26; i++) g.bubbles.push({x: Math.random(), y: Math.random(), r: 1.5 + Math.random()*3.5, v: 0.03 + Math.random()*0.05, w: Math.random()*6});
 
       // ---------- the cached lake ----------
@@ -402,21 +401,25 @@
         const p = pt(e);
         if (g.phase === 'aim'){ g.drag = {id: e.pointerId, x0: p.x, y0: p.y, x: p.x, y: p.y}; g.phase = 'drag'; g.power = 0; }
         else if (g.phase === 'wait'){ if (g.nibT > 0){ scare(); } }
-        else if (g.phase === 'bite'){ startReel(); }
-        else if (g.phase === 'reel'){ g.hold = true; g.holdId = e.pointerId; }
+        // The tap that hooks the fish reels while it stays down (it did not, and a child holding on lost the fish), and the
+        // reel turns while any finger is held (a second finger's lift stopped it).
+        else if (g.phase === 'bite'){ startReel(); g.held.add(e.pointerId); g.hold = true; }
+        else if (g.phase === 'reel'){ g.held.add(e.pointerId); g.hold = true; }
       };
       const move = e => { if (!g.drag || e.pointerId !== g.drag.id) return; e.preventDefault(); const p = pt(e); g.drag.x = p.x; g.drag.y = p.y;
         const dx = g.drag.x0 - p.x, dy = p.y - g.drag.y0; // pulling back = left and/or down
         g.power = Math.max(0, Math.min(1, Math.hypot(Math.max(dx, -dx*0.6), Math.max(dy, -dy*0.6))/(Math.min(W, H)*0.42))); };
       const up = e => {
-        if (g.phase === 'reel' && e.pointerId === g.holdId) g.hold = false;
+        if (g.phase === 'reel' && g.held.delete(e.pointerId)) g.hold = g.held.size > 0;
         if (!g.drag || e.pointerId !== g.drag.id) return;
         g.drag = null;
         if (g.phase !== 'drag') return;
         if (g.power < 0.08){ g.phase = 'aim'; say('Pull back further, then let go!', '#fff', 1.6); return; }
         cast(g.power);
       };
-      cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      // a touch the iPad cancels while pulling back puts the rod back to aim: it was cast, and the cast used up
+      const cancel = e => { if (g.drag && e.pointerId === g.drag.id && g.phase === 'drag'){ g.drag = null; g.phase = 'aim'; g.power = 0; return; } up(e); };
+      cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', cancel);
 
       // ---------- the cast ----------
       function cast(p){
@@ -442,7 +445,7 @@
       function fishFlee(){ if (g.fish){ g.fleeing = g.fish; g.fleeing.flee = 1; } g.fish = null; g.phase = 'gone'; g.phT = 1.4; }
       function startReel(){
         const sp = g.sp, k = api.grade >= 5 ? 0.9 : 1;
-        g.phase = 'reel'; g.hold = false;
+        g.phase = 'reel'; g.hold = false; g.held = new Set();
         g.reel = {p: 0.35, v: 0, z: 0.5, zt: 0.5, zTimer: 0, hz: Math.max(0.085, (0.19 - sp.diff*0.085)*k), prog: 0.3, diff: sp.diff, t: 0};
         splash(g.bob.x, 10); F.shake(0.15); F.callout('Hooked!', '#9dffb5', 60, 0.9);
         say('Hold to reel up!', '#c8ffd0', 1.4);
@@ -477,7 +480,12 @@
 
       function endRound(){
         g.mode = 'end'; g.phase = 'aim'; g.drag = null; g.fish = null; g.reel = null;
-        const res = api.saveScore(g.score);
+        g.res = api.saveScore(g.score);
+        endCard();
+      }
+      // the result card; My Aquarium's Back comes back to it (it went to the title screen, and the result was gone)
+      function endCard(){
+        g.mode = 'end'; const res = g.res;
         const tally = {}; g.caught.forEach(c => tally[c.id] = (tally[c.id] || 0) + 1);
         const icons = Object.keys(tally).map(id => `<span style="display:inline-flex;align-items:center;margin:2px 6px;font:800 16px ${HEAD}"><img src="${spriteURL(BY[id])}" alt="" style="width:38px;height:38px">${tally[id] > 1 ? '×' + tally[id] : ''}</span>`).join('');
         const big = g.caught.slice().sort((a, b) => b.pts - a.pts)[0];
@@ -541,7 +549,7 @@
 
       function act(a){
         if (a === 'aq') openAquarium(g.mode);
-        else if (a === 'back'){ hideOv(); startScreen(); }
+        else if (a === 'back'){ hideOv(); if (g.aqFrom === 'end' && g.res) endCard(); else startScreen(); }
         else if (a === 'next'){ hideOv(); g.phase = 'aim'; g.fish = null; if (g.casts >= ROUND_CASTS || g.time >= ROUND_TIME) endRound(); }
       }
 
@@ -572,7 +580,8 @@
             f.x += (tx - f.x)*Math.min(1, dt*(0.4 + k*2.5)); f.y += (ty - f.y)*Math.min(1, dt*2);
             if (g.waitT <= 0){
               g.phT += dt;
-              if (g.nibbles > 0){ g.nibT = Math.max(0, (g.nibT || 0) - dt); if (g.phT > 0.75){ g.phT = 0; g.nibbles--; g.nibT = 0.3; g.ripples.push({x: g.bob.x, r: 3, life: .6}); } }
+              g.nibT = Math.max(0, (g.nibT || 0) - dt);   // after every nibble, the last one too: it never dipped, and taps up to the bite scared the fish
+              if (g.nibbles > 0){ if (g.phT > 0.75){ g.phT = 0; g.nibbles--; g.nibT = 0.3; g.ripples.push({x: g.bob.x, r: 3, life: .6}); } }
               else if (g.phT > 0.5){ g.phase = 'bite'; g.phT = 0; g.nibT = 0; g.ripples.push({x: g.bob.x, r: 6, life: 1}); splash(g.bob.x, 8); }
             }
           } else if (g.phase === 'bite'){
@@ -729,8 +738,9 @@
         if (!alive) return;
         const dt = Math.min(0.05, last ? (t - last)/1000 : 0.016); last = t;
         cx.setTransform(DPR(),0,0,DPR(),0,0);
-        step(dt); draw(dt); if (g.mode === 'aquarium') drawAquarium(dt);
-        raf = requestAnimationFrame(frame);
+        raf = requestAnimationFrame(frame); // the next frame is asked for first, so one bad frame cannot stop the game for good
+        // the aquarium card is opaque and covers the lake, so the lake is not repainted under it
+        step(dt); if (g.mode === 'aquarium') drawAquarium(dt); else draw(dt);
       };
       size(); startScreen();
       raf = requestAnimationFrame(frame);
@@ -738,8 +748,8 @@
       return () => {
         alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', size);
         timers.forEach(t => clearTimeout(t)); timers.clear();
-        cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
-        F.cleanup(); el.innerHTML = ''; delete el.__fish;
+        cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', cancel);
+        F.cleanup(); el.innerHTML = '';
       };
     }
   };

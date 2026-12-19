@@ -99,7 +99,7 @@
     return F;
   }
   // rounded-rect path
-  function bbRR(cx, x, y, w, h, r){ r = Math.min(r, w / 2, h / 2); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
+  function bbRR(cx, x, y, w, h, r){ r = Math.max(0, Math.min(r, w / 2, h / 2)); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
   // glass HUD pill: small label over a big Baloo number. Returns {x,y,w,h} (for fly-to targets). bump 0..1 scales it up briefly.
   function bbPill(cx, x, y, label, value, o){
     o = o || {}; const h = o.h || 50, align = o.align || 'left', bump = o.bump || 0;
@@ -297,14 +297,15 @@
       function begin(){ UI.hide(); state = 'play'; time = 60; score = 0; shown = 0; balloons = []; balls = []; J.clear(); spawnT = 0; rainbowT = rnd(9, 14); elapsed = 0; popped = 0; hint = 4; streak = 0; lastPop = -9; for (let i = 0; i < 4; i++){ spawn(false); balloons[i].y = k.H * (0.45 + i * 0.13); } }
       function startScreen(){ state = 'menu'; balloons = []; for (let i = 0; i < 7; i++){ spawn(false); balloons[i].y = k.H * (0.2 + Math.random() * 0.7); }
         UI.start({emoji:'🎈', title:'Balloon Pop', icon:'👆', how:'Tap or flick to throw a ball. Small balloons are worth more, and 🌈 adds <b>time!</b>', onPlay:begin}); }
-      function finish(){ state = 'end'; const res = api.saveScore(score); if (res.isBest && score > 0) api.confetti(60);
+      function finish(){ state = 'end'; const res = api.saveScore(score);   // the app throws the confetti for a new best
         k.after(800, () => UI.end({emoji:'🎈', title:"Time's up!", score, unit:'points', res, stars:[200, 450, 750], extra:[`🎈 ${popped} balloon${popped === 1 ? '' : 's'} popped`], onAgain:begin})); }
       // --- input: a tap throws at that spot, a flick throws that way ---
-      const fl = flickTracker(); let down = false;
-      k.on(k.cv, 'pointerdown', e => { if (state !== 'play') return; down = true; try { k.cv.setPointerCapture(e.pointerId); } catch(_){} const p = k.pt(e); fl.reset(p); aim = {x:p.x, y:p.y, t:0}; });
-      k.on(k.cv, 'pointermove', e => { if (down){ const p = k.pt(e); fl.add(p); if (aim){ aim.x = p.x; aim.y = p.y; } } });
+      // One finger at a time throws. With two fingers down together one ball went the wrong way and the second tap was lost.
+      const fl = flickTracker(); let down = false, downId = null;
+      k.on(k.cv, 'pointerdown', e => { if (state !== 'play' || down) return; down = true; downId = e.pointerId; try { k.cv.setPointerCapture(e.pointerId); } catch(_){} const p = k.pt(e); fl.reset(p); aim = {x:p.x, y:p.y, t:0}; });
+      k.on(k.cv, 'pointermove', e => { if (down && e.pointerId === downId){ const p = k.pt(e); fl.add(p); if (aim){ aim.x = p.x; aim.y = p.y; } } });
       const up = e => {
-        if (!down) return; down = false; const p = k.pt(e); fl.add(p); if (state !== 'play') return;
+        if (!down || e.pointerId !== downId) return; down = false; const p = k.pt(e); fl.add(p); if (state !== 'play') return;
         if (reload > 0 || balls.filter(b => !b.stuck).length >= 2) return; reload = 0.35;
         const o = launch(), g = k.H * 0.55, v = fl.vel(); let vx, vy;
         if (v.dist > 40 && Math.hypot(v.vx, v.vy) > 300 && v.vy < 0){
@@ -316,7 +317,7 @@
         balls.push({x:o.x, y:o.y, vx, vy, g, t:0, r:M() * 0.028, stuck:false, life:0, hits:0, tr:[]}); hint = 0;
         J.burst(o.x, o.y, RM ? 2 : 6, {col:'rgba(255,240,200,.9)', a:-Math.PI / 2, spread:1.4, min:60, max:160, g:300});
       };
-      k.on(k.cv, 'pointerup', up); k.on(k.cv, 'pointercancel', up);
+      k.on(k.cv, 'pointerup', up); k.on(k.cv, 'pointercancel', e => { if (down && e.pointerId === downId) down = false; });   // a cancelled touch throws nothing
       let pillScore = {x:0, y:12, w:100, h:52};
       const toScore = () => ({x:pillScore.x + pillScore.w * 0.6, y:pillScore.y + pillScore.h / 2});
       function burst(b){
@@ -329,7 +330,7 @@
         if (b.rainbow){ time += 5; J.text('🌈 +5 seconds!', b.x, b.y - 40, {col:'#ffd23f', size:34, big:true, life:1.3}); api.confetti(30); J.flash(0.3, '#fff3c4'); J.hitPause(0.06); }
         J.text('+' + pts, b.x, b.y - b.r, {col:'#fff', size: pts >= 30 ? 32 : 26, to:toScore, onArrive:() => { shown += pts; hudBump = 1; }});
         if (clock - lastPop < 1.4) streak++; else streak = 1; lastPop = clock;
-        if (streak >= 3 && streak % 1 === 0) J.text(streak >= 6 ? 'ON FIRE! x' + streak : 'STREAK x' + streak, k.W / 2, k.H * 0.36, {col:streak >= 6 ? '#ff9f43' : '#7ee8ff', size:streak >= 6 ? 40 : 32, big:true, life:0.9});
+        if (streak >= 3) J.text(streak >= 6 ? 'ON FIRE! x' + streak : 'STREAK x' + streak, k.W / 2, k.H * 0.36, {col:streak >= 6 ? '#ff9f43' : '#7ee8ff', size:streak >= 6 ? 40 : 32, big:true, life:0.9});
       }
       function update(dt){
         clock += dt; if (hudBump > 0) hudBump = Math.max(0, hudBump - dt * 3.5);
@@ -409,9 +410,8 @@
         if (state === 'menu'){ clock += dt; balloons.forEach(b => { b.y += b.vy * dt * 0.4; b.ph += dt; if (b.y < -b.r * 3) b.y = k.H + b.r * 2; }); J.update(dt); } else update(dt);
         draw();
       });
-      el.__balloons = () => ({state, score, balloons, time}); // read-only peek for automated tests
       startScreen();
-      return () => { UI.destroy(); k.cleanup(); delete el.__balloons; };
+      return () => { UI.destroy(); k.cleanup(); };
     }
   };
 })();
