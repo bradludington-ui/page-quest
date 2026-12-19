@@ -25,7 +25,10 @@
   function choose(ans, cands){ ans = String(ans); const out = [ans]; for (let c of cands){ if (out.length >= 4) break; if (c == null) continue; c = String(c); if (c !== '' && !/NaN|undefined|Infinity/.test(c) && !out.includes(c)) out.push(c); } return out; }
   const Q = (q, a, hint, steps, x) => Object.assign({ q, kind:'num', a:clean(a), hint, steps }, x || {});
   const C = (q, a, ds, hint, steps, x) => { const choices = choose(a, ds); return choices.length < 2 ? null : Object.assign({ q, kind:'choice', a:String(a), choices, hint, steps }, x || {}); };
-  function run(R, lvl, T){ const ok = T.filter(t => t.lv.includes(lvl)); for (let g = 0; g < 80; g++){ const p = R.pick(ok).f(R, lvl); if (p) return p; } return ok[0].f(R, lvl); }
+  // "a 9-inch card", "an 8-inch card": 8, 11, 18 and 80-89 start with a vowel sound
+  function aan(n){ const t = String(Math.abs(n)); return t[0] === '8' || t === '11' || t === '18' ? 'an' : 'a'; }
+  // a type may return null, so the last resort is a clear error, never a null problem
+  function run(R, lvl, T){ const ok = T.filter(t => t.lv.includes(lvl)); for (let g = 0; g < 400; g++){ const p = R.pick(ok).f(R, lvl); if (p) return p; } throw new Error('no problem made'); }
 
   const XMAS5 = [
     // 1 the temperature drops at the North Pole
@@ -33,8 +36,9 @@
       if (e >= 0) return null;
       return Q(`At the North Pole the temperature was ${N(s)}°F at noon. By midnight it had dropped ${d} degrees. What was the temperature at midnight?`, e,
         'Dropping means subtract. Count down past zero into the negatives.',
-        [`Start at ${N(s)} and go down ${d}: ${N(s)} − ${d}.`, s > 0 ? `Going down ${s} reaches 0, then ${d - s} more lands on ${N(e)}.` : `Both are below zero, so the number gets more negative: ${P(s)} − ${d} = ${N(e)}.`, `It was ${N(e)}°F at midnight.`],
-        { unit:'°F', model:(() => { const lo = Math.floor(e / 5) * 5 - 5, hi = Math.ceil(Math.max(s, 0) / 5) * 5 + 5, big = hi - lo > 50; return { type:'numberline', min:lo, max:hi, step:big ? 5 : 1, label:big ? 10 : 5, points:[{ x:s, label:'noon' }, { x:e, label:'?' }] }; })() }); } },
+        [`Start at ${N(s)} and go down ${d}: ${N(s)} − ${d}.`, s > 0 ? `Going down ${s} reaches 0, then ${d - s} more lands on ${N(e)}.` : s === 0 ? `It starts at 0, so going down ${d} lands on ${N(e)}.` : `It starts below zero, so the number gets more negative: ${P(s)} − ${d} = ${N(e)}.`, `It was ${N(e)}°F at midnight.`],
+        // only noon is marked: a dot on the answer, on a line with a tick for every degree, would give it away
+        { unit:'°F', model:(() => { const lo = Math.floor(e / 5) * 5 - 5, hi = Math.ceil(Math.max(s, 0) / 5) * 5 + 5, big = hi - lo > 50; return { type:'numberline', min:lo, max:hi, step:big ? 5 : 1, label:big ? 10 : 5, points:[{ x:s, label:'noon' }] }; })() }); } },
     // 2 the temperature rises
     { lv:[1,2,3], f(R, l){ const s = R.int(l === 1 ? -9 : -25, -2), r = R.int(3, l === 1 ? 15 : 35), e = s + r;
       return Q(`The temperature in ${R.pick(TOWNS)} was ${N(s)}°F at 6 a.m. The sun came out and it rose ${r} degrees. What is the temperature now?`, e,
@@ -45,7 +49,7 @@
       if (b <= a) return null; const d = b - a;
       return Q(`On Christmas Eve it was ${N(a)}°F in ${t1} and ${N(b)}°F in ${t2}. How many degrees warmer was ${t2}?`, d,
         'Find the distance between the two temperatures: warmer − colder.',
-        [`Warmer − colder: ${N(b)} − ${P(a)}.`, `Subtracting a negative is adding: ${N(b)} + ${N(-a)} = ${N(d)}.`, `${t2} was ${N(d)} degrees warmer.`], { unit:'degrees' }); } },
+        [`Warmer − colder: ${N(b)} − ${P(a)}.`, `Subtracting a negative is adding: ${N(b)} + ${N(-a)} = ${N(d)}.`, `${t2} was ${N(d)} ${d === 1 ? 'degree' : 'degrees'} warmer.`], { unit:'degrees' }); } },
     // 4 elevation: the sleigh and the ice cave
     { lv:[2,3], f(R, l){ const h = R.int(2, l === 2 ? 9 : 40) * 50, c = R.int(1, l === 2 ? 6 : 20) * 10, d = h + c;
       return Q(`The sleigh flies at ${N(h)} feet above sea level. An elf ice cave is at ${N(-c)} feet (below sea level). How many feet apart are they, up and down?`, d,
@@ -73,7 +77,7 @@
       else if (f === 3){ const s = R.int(2, 6), q = R.int(2, 5), m = R.int(2, 5), tot = s + q; const b = s * m; txt = `${b * tot} ÷ (${s} + ${q}) − ${m}`; v = b - m;
         st = [`Parentheses: ${s} + ${q} = ${tot}.`, `Divide: ${b * tot} ÷ ${tot} = ${b}.`, `Subtract: ${b} − ${m} = ${v}.`]; }
       else if (f === 4){ const a = R.int(2, 9), b = R.int(2, 5), c = R.int(2, 9); txt = `${pw(b, 2)} + ${a} × ${c}`; v = b * b + a * c; st = [`Exponent: ${pw(b, 2)} = ${b * b}.`, `Multiply: ${a} × ${c} = ${a * c}.`, `Add: ${b * b} + ${a * c} = ${v}.`]; }
-      else { const a = R.int(2, 6), b = R.int(1, 5), c = R.int(2, 9); txt = `(${a} + ${b})${SUP[2]} − ${c} × 2`; v = (a + b) * (a + b) - c * 2; st = [`Parentheses: ${a} + ${b} = ${a + b}.`, `Exponent: ${pw(a + b, 2)} = ${(a + b) * (a + b)}.`, `Multiply: ${c} × 2 = ${c * 2}.`, `Subtract: ${(a + b) * (a + b)} − ${c * 2} = ${v}.`]; }
+      else { const a = R.int(2, 6), b = R.int(1, 5), c = R.int(2, 9); txt = `(${a} + ${b})${SUP[2]} − ${c} × 2`; v = (a + b) * (a + b) - c * 2; if (v < 0) return null; st = [`Parentheses: ${a} + ${b} = ${a + b}.`, `Exponent: ${pw(a + b, 2)} = ${(a + b) * (a + b)}.`, `Multiply: ${c} × 2 = ${c * 2}.`, `Subtract: ${(a + b) * (a + b)} − ${c * 2} = ${v}.`]; }
       return Q(`The secret number on Santa's gift tag is  ${txt}. What is the number?`, v, 'Order of operations: Parentheses, Exponents, Multiply & Divide (left to right), Add & Subtract (left to right).', [...st, `The number is ${v}.`]); } },
     // 8 order of operations: find the mistake
     { lv:[2,3], f(R, l){ const A = who(R), a = R.int(2, 9), b = R.int(2, 9), c = R.int(2, 9), right = a + b * c, wrong = (a + b) * c;
@@ -82,7 +86,8 @@
     // 9 exponents: write repeated multiplication as a power (choice)
     { lv:[1,2,3], f(R, l){ const b = R.int(2, l === 1 ? 5 : 9), e = R.int(2, l === 1 ? 4 : 6), ans = pw(b, e);
       return C(`Each sleigh holds ${b} sacks, each sack holds ${b} boxes, and so on, ${e} levels deep: ${Array(e).fill(b).join(' × ')}. Which power shows this?`, ans,
-        [pw(e, b), `${b} × ${e}`, pw(b, e + 1), pw(b, e - 1)], 'Count how many times the same number is multiplied. That count is the exponent.',
+        // a choice worth b^e (4² beside 2⁴, or 2 × 2 itself beside 2²) would be a second right answer
+        [[pw(e, b), Math.pow(e, b)], [`${b} × ${e}`, b * e], [pw(b, e + 1), Math.pow(b, e + 1)], [pw(b, e - 1), Math.pow(b, e - 1)]].filter(x => x[1] !== Math.pow(b, e)).map(x => x[0]), 'Count how many times the same number is multiplied. That count is the exponent.',
         [`The number ${b} is multiplied ${e} times.`, `The base is ${b} and the exponent is ${e}.`, `So it is ${ans}.`]); } },
     // 10 exponents: evaluate (doubling ornaments)
     { lv:[1,2,3], f(R, l){ if (R.chance(.5)){ const d = R.int(2, l === 1 ? 5 : 8), v = Math.pow(2, d);
@@ -90,7 +95,7 @@
           'Double 1 again and again: 2, 4, 8, ...', [`Keep doubling: ${Array.from({ length:d }, (_, i) => Math.pow(2, i + 1)).join(', ')}.`, `2${SUP[d]} = ${v}.`, `There are ${v} ornaments.`]); }
       const b = R.int(2, l === 1 ? 5 : 10), e = l === 1 ? 2 : R.int(2, 3), v = Math.pow(b, e);
       return Q(`What is ${pw(b, e)}? (Think of a box of ${b} rows, ${b} columns${e === 3 ? ` and ${b} layers` : ''} of chocolates.)`, v,
-        `Multiply ${b} by itself ${e} times. Do NOT multiply ${b} × ${e}.`, [`${pw(b, e)} = ${Array(e).fill(b).join(' × ')}.`, e === 3 ? `${b} × ${b} = ${b * b}, then ${b * b} × ${b} = ${v}.` : `${b} × ${b} = ${v}.`, `So ${pw(b, e)} = ${v}.`]); } },
+        `The exponent ${e} says to use ${b} as a factor ${e} times.${b * e === v ? '' : ` Do NOT multiply ${b} × ${e}.`}`, [`${pw(b, e)} = ${Array(e).fill(b).join(' × ')}.`, e === 3 ? `${b} × ${b} = ${b * b}, then ${b * b} × ${b} = ${v}.` : `${b} × ${b} = ${v}.`, `So ${pw(b, e)} = ${v}.`]); } },
     // 11 perfect squares: which number of cookies makes a square tray (choice)
     { lv:[1,2,3], f(R, l){ const s = R.int(3, l === 1 ? 8 : 15), sq = s * s, ds = [];
       for (const d of R.shuffle([-3, -2, -1, 1, 2, 3, 4, 5])){ const x = sq + d; if (Math.sqrt(x) % 1 && !ds.includes(x)) ds.push(x); if (ds.length === 3) break; }
@@ -169,12 +174,12 @@
         'Step 1: find the cost of each kind of item. Step 2: add. Step 3: subtract from the money paid.',
         [`Gifts: ${k1} × ${D(p1 / 100)} = ${D(k1 * p1 / 100)}.`, `Paper: ${k2} × ${D(p2 / 100)} = ${D(k2 * p2 / 100)}.`, `Total: ${D(k1 * p1 / 100)} + ${D(k2 * p2 / 100)} = ${D(t / 100)}.`, `Change: $${bill / 100} − ${D(t / 100)} = ${D(ch / 100)}${enter(ch / 100)}.`], { unit:'$' }); } },
     // 25 decimals: ribbon lengths
-    { lv:[1,2,3], f(R, l){ const A = who(R), a = R.int(11, l === 1 ? 49 : 499) / (l === 1 ? 10 : 100), b = R.int(11, l === 1 ? 49 : 399) / (l === 1 ? 10 : 100);
+    { lv:[1,2,3], f(R, l){ const A = who(R), a = R.int(11, l === 1 ? 49 : 499) / (l === 1 ? 10 : 100), b = R.int(11, l === 1 ? 49 : 399) / (l === 1 ? 10 : 100), mtr = x => x === 1 ? 'meter' : 'meters';
       if (R.chance(.5) && a !== b){ const big = Math.max(a, b), sm = Math.min(a, b), d = clean(big - sm);
-        return Q(`${A} has a red ribbon ${N(big)} meters long and a green ribbon ${N(sm)} meters long. How much longer is the red ribbon?`, d,
-          'Line up the decimal points and subtract.', [`${N(big)} − ${N(sm)} = ${N(d)}.`, `The red ribbon is ${N(d)} meters longer.`], { unit:'meters' }); }
+        return Q(`${A} has a red ribbon ${N(big)} ${mtr(big)} long and a green ribbon ${N(sm)} ${mtr(sm)} long. How much longer is the red ribbon?`, d,
+          'Line up the decimal points and subtract.', [`${N(big)} − ${N(sm)} = ${N(d)}.`, `The red ribbon is ${N(d)} ${mtr(d)} longer.`], { unit:'meters' }); }
       const s = clean(a + b);
-      return Q(`${A} uses ${N(a)} meters of ribbon on one present and ${N(b)} meters on another. How many meters of ribbon is that in all?`, s,
+      return Q(`${A} uses ${N(a)} ${mtr(a)} of ribbon on one present and ${N(b)} ${mtr(b)} on another. How many meters of ribbon is that in all?`, s,
         'Line up the decimal points and add.', [`${N(a)} + ${N(b)} = ${N(s)}.`, `That is ${N(s)} meters of ribbon.`], { unit:'meters' }); } },
     // 26 decimals: price of several cups of cocoa
     { lv:[1,2,3], f(R, l){ const c = l === 1 ? R.pick([125, 150, 175, 250, 225]) : R.int(105, 399), n = R.int(2, l === 1 ? 6 : 12), t = c * n;
@@ -187,9 +192,11 @@
         `Find 1/${d} of ${t} first, then multiply by ${n}.`, [`1/${d} of ${t}: ${t} ÷ ${d} = ${k}.`, `${n}/${d} of ${t}: ${n} × ${k} = ${a}.`, `${a} names are in gold ink.`]); } },
     // 28 multiply fractions: part of a recipe (choice)
     { lv:[2,3], f(R, l){ const a = R.int(1, 3), b = R.pick([2, 3, 4]), c = R.int(1, 4), d = R.pick([3, 4, 5, 8]); if (a >= b || c >= d) return null;
-      const ans = frac(a * c, b * d);
+      const ans = frac(a * c, b * d), v = a * c / (b * d), val = t => { const [p, q] = t.split('/').map(Number); return q ? p / q : p; };
+      // a wrong choice never has the key's value (2/10 beside 1/5 is the same amount), and no two have the same value
+      const ds = [`${a * c}/${b * d}`, `${a + c}/${b + d}`, frac(a * d, b * c), frac(a * c, b + d), `${a * c}/${b}`].filter((t, i, L) => Math.abs(val(t) - v) > 1e-9 && L.findIndex(u => Math.abs(val(u) - val(t)) < 1e-9) === i);
       return C(`A gingerbread recipe uses ${c}/${d} cup of molasses. ${who(R)} makes ${a}/${b} of the recipe. How much molasses is that, in cups?`, ans,
-        [`${a * c}/${b * d}` === ans ? `${a + c}/${b + d}` : `${a * c}/${b * d}`, `${a + c}/${b + d}`, frac(a * d, b * c), frac(a * c, b + d), `${a * c}/${b}`],
+        ds,
         'To find a fraction OF a fraction, multiply: top × top and bottom × bottom. Then simplify.',
         [`${a}/${b} × ${c}/${d} = ${a * c}/${b * d}.`, ans !== `${a * c}/${b * d}` ? `Simplify: ${a * c}/${b * d} = ${ans}.` : `${ans} is already in simplest form.`, `That is ${ans} cup.`]); } },
     // 29 divide by a fraction: scoops
@@ -202,22 +209,23 @@
         'Area of a triangle = 1/2 × base × height.', [`base × height = ${b} × ${h} = ${b * h}.`, `Half of that: ${b * h} ÷ 2 = ${a}.`, `The area is ${a} cm².`], { unit:'cm²' }); } },
     // 31 wrapping paper: perimeter, area, or area left
     { lv:[1,2,3], f(R, l){ const w = R.int(4, l === 1 ? 12 : 30), h = R.int(3, l === 1 ? 10 : 24), A = who(R);
-      if (l === 1 || (l === 2 && R.chance(.5))) return Q(`${A} has a sheet of wrapping paper ${w} inches by ${h} inches. What is its ${'area'}?`, w * h,
+      if (l === 1 || (l === 2 && R.chance(.5))) return Q(`${A} has a sheet of wrapping paper ${w} inches by ${h} inches. What is its area?`, w * h,
         'Area of a rectangle = length × width.', [`${w} × ${h} = ${w * h}.`, `The area is ${w * h} square inches.`], { unit:'in²', model:{ type:'rect', w, h, unit:'in' } });
-      if (l === 2) return Q(`${A} puts tinsel along all four edges of a ${w}-inch by ${h}-inch holiday card. How many inches of tinsel is that?`, 2 * (w + h),
+      if (l === 2) return Q(`${A} puts tinsel along all four edges of ${aan(w)} ${w}-inch by ${h}-inch holiday card. How many inches of tinsel is that?`, 2 * (w + h),
         'Perimeter = 2 × (length + width).', [`${w} + ${h} = ${w + h}.`, `2 × ${w + h} = ${2 * (w + h)}.`, `That is ${2 * (w + h)} inches.`], { unit:'inches' });
       const s = R.int(2, Math.min(w, h) - 1), left = w * h - s * s;
-      return Q(`${A} cuts a ${s}-inch by ${s}-inch square out of a ${w}-inch by ${h}-inch sheet of wrapping paper. How many square inches of paper are left?`, left,
+      return Q(`${A} cuts ${aan(s)} ${s}-inch by ${s}-inch square out of ${aan(w)} ${w}-inch by ${h}-inch sheet of wrapping paper. How many square inches of paper are left?`, left,
         'Find the area of the whole sheet, then subtract the area of the square cut out.', [`Sheet: ${w} × ${h} = ${w * h}.`, `Square: ${pw(s, 2)} = ${s * s}.`, `${w * h} − ${s * s} = ${left} square inches.`], { unit:'in²' }); } },
     // 32 write the expression (choice)
     { lv:[1,2,3], f(R, l){ const n = R.int(5, 40), k = R.int(2, 9), v = R.int(0, l === 1 ? 1 : 3);
-      const S = [[`There are ${n} elves in the workshop. Then x more elves arrive.`, `${n} + x`, [`${n}x`, `x − ${n}`, `${n} − x`]],
-        [`There were ${n} cookies. The elves ate x of them.`, `${n} − x`, [`x − ${n}`, `${n} + x`, `${n}x`]],
-        [`Each sleigh needs ${k} reindeer. There are s sleighs. How many reindeer are needed?`, `${k}s`, [`${k} + s`, `s ÷ ${k}`, `s − ${k}`]],
-        [`c candy canes are shared equally among ${k} stockings. How many go in each stocking?`, `c ÷ ${k}`, [`${k} ÷ c`, `${k}c`, `c − ${k}`]]][v];
-      return C(`${S[0]} Which expression shows the number?`, S[1], S[2],
+      // each story says which number the expression is for
+      const S = [[`There are ${n} elves in the workshop. Then x more elves arrive.`, 'how many elves there are now', `${n} + x`, [`${n}x`, `x − ${n}`, `${n} − x`]],
+        [`There were ${n} cookies. The elves ate x of them.`, 'how many cookies are left', `${n} − x`, [`x − ${n}`, `${n} + x`, `${n}x`]],
+        [`Each sleigh needs ${k} reindeer. There are s sleighs.`, 'how many reindeer are needed', `${k}s`, [`${k} + s`, `s ÷ ${k}`, `s − ${k}`]],
+        [`c candy canes are shared equally among ${k} stockings.`, 'how many go in each stocking', `c ÷ ${k}`, [`${k} ÷ c`, `${k}c`, `c − ${k}`]]][v];
+      return C(`${S[0]} Which expression shows ${S[1]}?`, S[2], S[3],
         'Decide the operation: more → add, ate/took → subtract, each/groups of → multiply, shared equally → divide.',
-        [v === 0 ? 'More elves arrive, so add x to the elves already there.' : v === 1 ? 'Eating takes cookies away, so subtract x from the cookies there were.' : v === 2 ? `Each sleigh needs ${k}, so multiply the number of sleighs by ${k}.` : `Sharing equally means divide by ${k}.`, `The expression is ${S[1]}.`]); } },
+        [v === 0 ? 'More elves arrive, so add x to the elves already there.' : v === 1 ? 'Eating takes cookies away, so subtract x from the cookies there were.' : v === 2 ? `Each sleigh needs ${k}, so multiply the number of sleighs by ${k}.` : `Sharing equally means divide by ${k}.`, `The expression is ${S[2]}.`]); } },
     // 33 evaluate an expression
     { lv:[1,2,3], f(R, l){ const p = R.int(3, 12), t = R.int(2, l === 1 ? 9 : 25), f = l === 1 ? 0 : R.int(2, 15), v = p * t + f;
       return Q(`An elf earns cookies by the formula ${p}t${f ? ' + ' + f : ''}, where t is the number of toys built. How many cookies for t = ${t}?`, v,

@@ -9,7 +9,7 @@
   const NAMES = ['Ava','Ben','Mia','Max','Holly','Ivy','Jo','Kip','Nell','Gus','Tess','Finn','Rosa','Eli','June','Noel','Zed','Lu','Pip','Cora'];
   const ELVES = ['Elf Pip','Elf Twig','Elf Bram','Elf Juniper','Elf Sprig','Elf Tinsel','Elf Pine','Elf Clove'];
   const who = R => R.pick(NAMES);
-  function two(R, list){ const a = R.pick(list || NAMES); let b = R.pick(list || NAMES); while (b === a) b = R.pick(list || NAMES); return [a, b]; }
+  function two(R){ const a = R.pick(NAMES); let b = R.pick(NAMES); while (b === a) b = R.pick(NAMES); return [a, b]; }
   function fmt(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   const pl = (n, one, many) => n === 1 ? one : (many || one + 's');
   // answer first, then up to 3 unique distractors (never equal to the answer)
@@ -20,6 +20,7 @@
   }
   const dol = c => '$' + Math.floor(c / 100) + '.' + String(c % 100).padStart(2, '0');
   // a time given as minutes after noon (60 = 1:00 p.m.)
+  // it ends in a period, so a sentence that ends with a time takes no second one ("ends at 4:00 p.m.." was a question)
   const pm = t => { const h = Math.floor(t / 60) % 12 || 12, m = t % 60; return `${h}:${String(m).padStart(2, '0')} p.m.`; };
   // add two numbers by place: hundreds, tens, ones
   function addPlaces(a, b){
@@ -31,7 +32,6 @@
   // try a random type allowed at this level until one returns a problem
   function run(R, lvl, T){ const ok = T.filter(t => t.lv.includes(lvl)); for (let g = 0; g < 60; g++){ const p = R.pick(ok).f(R, lvl); if (p) return p; } return ok[0].f(R, lvl); }
   const DENS = [2, 3, 4, 5, 6, 8, 10];
-  const FDEN = { 2:'halves', 3:'thirds', 4:'fourths', 5:'fifths', 6:'sixths', 8:'eighths', 10:'tenths' };
   const GIFTS = ['a toy train','a puzzle','a teddy bear','a board game','a jump rope','a kite','a paint set','a yo-yo','a book','a snow globe'];
   const TOWNS = ['Pine Hollow','Snowbury','Frostfield','Maple Bend','Holly Hill','Cedar Lake'];
 
@@ -48,7 +48,8 @@
         steps:[`${g} boxes with ${e} in each box.`, `${g} × ${e} = ${t}.`, `${A} has ${t} ornaments.`] }; } },
     // 3 share candy canes (partitive division)
     { lv:[1,2,3], f(R, l){ const A = who(R), p = R.int(2, l === 1 ? 5 : 9), e = R.int(2, l === 1 ? 5 : 10), t = p * e;
-      return { q:`${A} has ${t} candy canes to share equally with ${p} friends. How many candy canes does each friend get?`, kind:'num', a:e,
+      // "to share equally with p friends" could include the sharer (t ÷ (p + 1)); giving them all away has one reading
+      return { q:`${A} gives ${t} candy canes to ${p} friends, the same number to each friend. How many candy canes does each friend get?`, kind:'num', a:e,
         hint:`Share ${t} into ${p} equal groups. Think: ${p} × ? = ${t}.`,
         steps:[`Divide: ${t} ÷ ${p} = ${e}.`, `Check: ${p} × ${e} = ${t}.`, `Each friend gets ${e} candy canes.`] }; } },
     // 4 elves pack toys into bags (how many groups)
@@ -61,7 +62,7 @@
       const kind = R.pick(['frosted','sprinkled','chocolate chip','star-shaped']);
       return { q:`${A} has ${n} cookies. ${top}/${d} of them are ${kind}. How many cookies are ${kind}?`, kind:'num', a,
         hint:`The bottom number, ${d}, tells how many equal groups to make. The top number, ${top}, tells how many groups to count.`,
-        steps:[`Split ${n} cookies into ${d} equal groups: ${n} ÷ ${d} = ${k} in each group.`, top === 1 ? `1/${d} is 1 group, so ${k} cookies.` : `${top}/${d} is ${top} groups: ${top} × ${k} = ${a}.`, `${a} cookies are ${kind}.`] }; } },
+        steps:[`Split ${n} cookies into ${d} equal groups: ${n} ÷ ${d} = ${k} in each group.`, top === 1 ? `1/${d} is 1 group, so ${k} ${pl(k, 'cookie')}.` : `${top}/${d} is ${top} groups: ${top} × ${k} = ${a}.`, `${a} ${pl(a, 'cookie is', 'cookies are')} ${kind}.`] }; } },
     // 6 fraction of a gingerbread bar that is iced (drawing)
     { lv:[1,2,3], f(R, l){ const d = R.pick(l === 1 ? [2, 3, 4, 6] : DENS), s = R.int(1, d - 1), ans = `${s}/${d}`;
       return { q:`A gingerbread bar is cut into ${d} equal pieces. The shaded pieces have icing. What fraction of the bar has icing?`, kind:'choice', a:ans,
@@ -71,7 +72,7 @@
     // 7 who ate more pie (compare fractions)
     { lv:[1,2,3], f(R, l){ const [A, B] = two(R); let a, b, da, db, why;
       if (l === 1 || (l === 3 && R.chance(.4))){ da = db = R.pick(DENS.filter(x => x > 2)); [a, b] = [R.int(1, da - 1), R.int(1, da - 1)]; if (a === b) return null;
-        why = [`Both pies are cut into ${da} equal pieces, so the pieces are the same size.`, `${a > b ? A : B} ate ${Math.max(a, b)} pieces, which is more than ${Math.min(a, b)} pieces.`]; }
+        why = [`Both pies are cut into ${da} equal pieces, so the pieces are the same size.`, `${a > b ? A : B} ate ${Math.max(a, b)} pieces, which is more than ${Math.min(a, b)} ${pl(Math.min(a, b), 'piece')}.`]; }
       else { a = b = R.int(1, 3); [da, db] = [R.pick(DENS), R.pick(DENS)]; if (da === db || a >= Math.min(da, db)) return null;
         why = [`Both ate ${a} ${pl(a, 'piece')}, so compare the size of the pieces.`, `A pie cut into ${Math.min(da, db)} pieces has bigger pieces than one cut into ${Math.max(da, db)} pieces.`]; }
       const fa = a / da, fb = b / db, ans = fa > fb ? A : B;
@@ -86,7 +87,7 @@
         steps:[`The pie has ${d} slices in all.`, `${d} − ${e} = ${left} ${pl(left, 'slice')} left.`, `The fraction left is ${ans}.`] }; } },
     // 9 lights on the house (add within 1,000)
     { lv:[1,2,3], f(R, l){ const A = who(R), a = R.int(l === 1 ? 110 : 125, l === 3 ? 580 : 450), b = R.int(l === 1 ? 100 : 115, l === 3 ? 410 : 400), s = a + b;
-      if (s > 999 || (l === 1 && (a % 10 + b % 10 > 9))) return null;
+      if (l === 1 && (a % 10 + b % 10 > 9)) return null;
       return { q:`${A}'s family puts ${a} lights on the front of the house and ${b} lights on the roof. How many lights is that in all?`, kind:'num', a:s,
         hint:'"In all" means add. Add the hundreds, then the tens, then the ones.', steps:[...addPlaces(a, b), `That is ${fmt(s)} lights.`] }; } },
     // 10 elves' toy workshop (subtract within 1,000)
@@ -98,9 +99,9 @@
     { lv:[2,3], f(R, l){ const A = who(R), t = R.int(2, l === 2 ? 5 : 9), c = R.int(4, l === 2 ? 6 : 10), all = t * c, e = R.int(2, Math.min(15, all - 2)), left = all - e;
       return { q:`${A} bakes ${t} trays of cookies with ${c} cookies on each tray. The family eats ${e} cookies. How many cookies are left?`, kind:'num', a:left,
         hint:'Step 1: multiply to find how many were baked. Step 2: subtract the cookies that were eaten.',
-        steps:[`Baked: ${t} × ${c} = ${all} cookies.`, `Eaten: ${all} − ${e} = ${left}.`, `${left} cookies are left.`] }; } },
+        steps:[`Baked: ${t} × ${c} = ${all} cookies.`, `Left: ${all} − ${e} = ${left}.`, `${left} cookies are left.`] }; } },
     // 12 two-step: holiday shopping with whole dollars
-    { lv:[2,3], f(R, l){ const A = who(R), k = R.int(2, l === 2 ? 4 : 6), p = R.int(3, l === 2 ? 9 : 12), cost = k * p, have = cost + R.int(1, 30);
+    { lv:[2,3], f(R, l){ const A = who(R), k = R.int(2, l === 2 ? 4 : 6), p = R.int(3, l === 2 ? 9 : 12), cost = k * p, have = cost + R.int(2, 30); // at least $2 left: the answer line read "1 dollars"
       return { q:`${A} has $${have}. ${A} buys ${k} gifts that cost $${p} each. How much money does ${A} have left?`, kind:'num', a:have - cost, unit:'dollars',
         hint:'Step 1: multiply to find the cost of all the gifts. Step 2: subtract that from the money.',
         steps:[`Cost of the gifts: ${k} × $${p} = $${cost}.`, `Money left: $${have} − $${cost} = $${have - cost}.`, `${A} has $${have - cost} left.`] }; } },
@@ -110,36 +111,40 @@
       else if (l === 2){ s = R.int(1, 7) * 60 + R.int(0, 6) * 5; d = R.int(3, 11) * 5; if ((s % 60) + d >= 60) return null; }
       else { s = R.int(1, 6) * 60 + R.int(1, 11) * 5; d = R.int(5, 23) * 5; if ((s % 60) + d < 60) return null; }
       const e = s + d, hrs = l === 1, a = hrs ? d / 60 : d;
-      const st = hrs ? [`Count the hours from ${pm(s)}: ${[...Array(d / 60)].map((_, i) => pm(s + (i + 1) * 60)).join(', ')}.`, `That is ${d / 60} ${pl(d / 60, 'hour')}.`]
+      const st = hrs ? [`Count the hours from ${pm(s)}: ${[...Array(d / 60)].map((_, i) => pm(s + (i + 1) * 60)).join(', ')}`, `That is ${d / 60} ${pl(d / 60, 'hour')}.`]
         : l === 2 ? [`Both times are in the same hour, so subtract the minutes: ${e % 60} − ${s % 60} = ${d}.`, `The party lasts ${d} minutes.`]
         : (() => { const nh = s - s % 60 + 60, a1 = 60 - s % 60, b1 = e - nh, bh = Math.floor(b1 / 60), bm = b1 % 60;
+            // a party that ends on the hour has no second part ("From 2:00 p.m. to 2:00 p.m. is 0 minutes." was a step)
+            if (b1 === 0) return [`From ${pm(s)} to ${pm(e)} is ${a1} minutes.`, `The party lasts ${d} minutes.`];
             return [`From ${pm(s)} to ${pm(nh)} is ${a1} minutes.`, `From ${pm(nh)} to ${pm(e)} is ${bh ? `1 hour${bm ? ` and ${bm} minutes` : ''} = ${b1} minutes` : `${b1} minutes`}.`, `${a1} + ${b1} = ${d} minutes.`]; })();
-      return { q:`${A}'s holiday party starts at ${pm(s)} and ends at ${pm(e)}. How many ${hrs ? 'hours' : 'minutes'} long is the party?`, kind:'num', a, unit:hrs ? pl(a, 'hour') : 'minutes',
+      // the unit stays plural: it is shown beside the box before the child answers, and "hour" gave the answer away
+      return { q:`${A}'s holiday party starts at ${pm(s)} and ends at ${pm(e)} How many ${hrs ? 'hours' : 'minutes'} long is the party?`, kind:'num', a, unit:hrs ? 'hours' : 'minutes',
         hint:hrs ? 'Count on by hours from the start time to the end time.' : 'Count on from the start time. Jump to the next hour first if you can.', steps:st }; } },
     // 14 what time does it end (choice)
     { lv:[1,2,3], f(R, l){ const ev = R.pick(['The cookie decorating','The holiday movie','The snowman contest','The gift swap','Caroling']);
       const s = R.int(1, 7) * 60 + (l === 1 ? 0 : R.int(0, 11) * 5), d = l === 1 ? R.int(1, 3) * 60 : l === 2 ? R.int(2, 9) * 5 : R.int(7, 22) * 5, e = s + d;
       if (l === 2 && s % 60 + d >= 60) return null; if (l === 3 && s % 60 + d < 60) return null;
-      const ans = pm(e), bad = Math.floor(s / 60) % 12 + ':' + String(s % 60 + d).padStart(2, '0') + ' p.m.';
+      const ans = pm(e);
       const dur = d >= 60 && d % 60 === 0 ? `${d / 60} ${pl(d / 60, 'hour')}` : `${d} minutes`;
       return { q:`${ev} starts at ${pm(s)} and lasts ${dur}. What time does it end?`, kind:'choice', a:ans,
-        choices:choices(ans, [s % 60 + d >= 60 ? bad : pm(e + 60), pm(e - 10), pm(e + 10), pm(e - 60)]),
+        // every choice is a real time ("1:120 p.m." and "3:60 p.m." were choices); an hour short is always one of them
+        choices:choices(ans, [pm(e - 60), ...R.shuffle([pm(e + 60), pm(e - 10), pm(e + 10)])]),
         hint:'Count on from the start time. Remember: 60 minutes make 1 hour.',
-        steps:d % 60 === 0 ? [`Add ${d / 60} ${pl(d / 60, 'hour')} to ${pm(s)}.`, `It ends at ${ans}.`]
-          : s % 60 + d >= 60 ? [`${pm(s)} + ${60 - s % 60} minutes = ${pm(s - s % 60 + 60)}.`, `${d} − ${60 - s % 60} = ${d - 60 + s % 60} minutes more.`, `It ends at ${ans}.`]
-          : [`Add the minutes: ${s % 60} + ${d} = ${s % 60 + d}.`, `It ends at ${ans}.`] }; } },
+        steps:d % 60 === 0 ? [`Add ${d / 60} ${pl(d / 60, 'hour')} to ${pm(s)}`, `It ends at ${ans}`]
+          : s % 60 + d === 60 ? [`${pm(s)} + ${d} minutes = ${pm(e)}`, `It ends at ${ans}`]
+          : s % 60 + d > 60 ? [`${pm(s)} + ${60 - s % 60} minutes = ${pm(s - s % 60 + 60)}`, `${d} − ${60 - s % 60} = ${d - 60 + s % 60} minutes more.`, `It ends at ${ans}`]
+          : [`Add the minutes: ${s % 60} + ${d} = ${s % 60 + d}.`, `It ends at ${ans}`] }; } },
     // 15 holiday shopping total (dollars and cents)
-    { lv:[1,2,3], f(R, l){ const A = who(R), [x, y] = R.shuffle([['a roll of wrapping paper','wrapping paper'],['a big bow','bow'],['a gift bag','gift bag'],['a pack of tags','tags'],['a roll of ribbon','ribbon'],['tape','tape']]).slice(0, 2);
+    { lv:[1,2,3], f(R, l){ const A = who(R), [x, y] = R.shuffle(['a roll of wrapping paper', 'a big bow', 'a gift bag', 'a pack of tags', 'a roll of ribbon', 'tape']).slice(0, 2);
       const a = l === 1 ? R.int(1, 6) * 100 + R.pick([0, 25, 50, 75]) : R.int(105, l === 2 ? 450 : 899), b = l === 1 ? R.int(1, 3) * 100 + R.pick([0, 25, 50]) : R.int(55, l === 2 ? 399 : 699), t = a + b;
-      return { q:`${A} buys ${x[0]} for ${dol(a)} and ${y[0]} for ${dol(b)}. How much does ${A} spend in all? (Write it like 1.25.)`, kind:'num', a:t / 100, unit:'dollars',
+      return { q:`${A} buys ${x} for ${dol(a)} and ${y} for ${dol(b)}. How much does ${A} spend in all? (Write it like 1.25.)`, kind:'num', a:t / 100, unit:'dollars',
         hint:'Add the two prices. Line up the dots, or change both to cents first.',
-        steps:[`${dol(a)} = ${a}¢ and ${dol(b)} = ${b}¢.`, `${a} + ${b} = ${t}¢.`, `${t}¢ = ${dol(t)}. ${A} spends ${dol(t)}.`] }; } },
+        steps:[`${dol(a)} = ${a}¢ and ${dol(b)} = ${b}¢.`, `${a} + ${b} = ${fmt(t)}¢.`, `${fmt(t)}¢ = ${dol(t)}. ${A} spends ${dol(t)}.`] }; } },
     // 16 making change
     { lv:[1,2,3], f(R, l){ const A = who(R), g = R.pick(GIFTS), bill = l === 1 ? 500 : l === 2 ? 1000 : 2000, price = l === 1 ? R.int(5, 19) * 25 : R.int(bill / 5, bill - 15), ch = bill - price;
-      if (price >= bill) return null;
-      return { q:`${A} buys ${g} for ${dol(price)} and pays with a $${bill / 100} bill. How much change does ${A} get? (Write it like 1.25.)`, kind:'num', a:ch / 100, unit:ch === 100 ? 'dollar' : 'dollars',
+      return { q:`${A} buys ${g} for ${dol(price)} and pays with a $${bill / 100} bill. How much change does ${A} get? (Write it like 1.25.)`, kind:'num', a:ch / 100, unit:'dollars',
         hint:`$${bill / 100}.00 is ${fmt(bill)}¢. Subtract the price, or count up from it.`,
-        steps:[`$${bill / 100}.00 = ${fmt(bill)}¢ and ${dol(price)} = ${price}¢.`, `${fmt(bill)} − ${price} = ${ch}¢.`, `The change is ${dol(ch)}.`] }; } },
+        steps:[`$${bill / 100}.00 = ${fmt(bill)}¢ and ${dol(price)} = ${fmt(price)}¢.`, `${fmt(bill)} − ${fmt(price)} = ${fmt(ch)}¢.`, `The change is ${dol(ch)}.`] }; } },
     // 17 ribbon around a gift (perimeter)
     { lv:[1,2,3], f(R, l){ const A = who(R), w = R.int(l === 1 ? 2 : 4, l === 3 ? 18 : 10), h = R.int(2, l === 3 ? 14 : 9), p = 2 * (w + h);
       if (w === h && l > 1) return null;
@@ -168,14 +173,14 @@
         steps:[`${n} is between ${lo} and ${hi}.`, `The ${p === 10 ? 'ones' : 'tens'} digit is ${dig}. ${dig >= 5 ? '5 or more, so round up' : '4 or less, so round down'}.`, `${n} rounds to ${r}.`] }; } },
     // 21 countdown to December 25
     { lv:[1,2,3], f(R, l){ if (l < 3 || R.chance(.4)){ const d = R.int(l === 1 ? 10 : 1, 24), a = 25 - d;
-        return { q:`Today is December ${d}. How many days until Christmas on December 25?`, kind:'num', a, unit:pl(a, 'day'),
+        return { q:`Today is December ${d}. How many days until Christmas on December 25?`, kind:'num', a, unit:'days',
           hint:'Subtract today\'s date from 25.', steps:[`25 − ${d} = ${a}.`, `There ${a === 1 ? 'is' : 'are'} ${a} ${pl(a, 'day')} to go.`] }; }
       const n = R.int(15, 29), a = 30 - n + 25;
       return { q:`Today is November ${n}. November has 30 days. How many days until December 25?`, kind:'num', a, unit:'days',
         hint:'Count the days left in November, then add the 25 days of December.',
         steps:[`Days left in November: 30 − ${n} = ${30 - n}.`, `Days in December up to the 25th: 25.`, `${30 - n} + 25 = ${a} days.`] }; } },
     // 22 advent calendar doors
-    { lv:[1,2,3], f(R, l){ const A = who(R), o = R.int(3, 20), t = 24;
+    { lv:[1,2,3], f(R, l){ const A = who(R), o = l === 1 ? R.int(3, 20) : R.int(3, 10), t = 24; // levels 2 and 3 multiply: up to 10 doors
       if (l === 1) return { q:`${A}'s advent calendar has ${t} little doors. ${A} has opened ${o} of them. How many doors are still closed?`, kind:'num', a:t - o,
         hint:'Take away the doors that are open.', steps:[`${t} − ${o} = ${t - o}.`, `${t - o} doors are still closed.`] };
       const per = R.int(2, l === 2 ? 3 : 5), a = o * per;
@@ -216,11 +221,10 @@
         hint:'"In all" means add.', steps:[`${a} + ${b} = ${a + b}.`, `${a + b} snowballs were thrown.`] }; } },
     // 28 Santa's route: three stops
     { lv:[1,2,3], f(R, l){ const [t1, t2, t3] = R.shuffle(TOWNS).slice(0, 3), a = R.int(l === 1 ? 10 : 100, l === 1 ? 60 : 320), b = R.int(l === 1 ? 10 : 100, l === 1 ? 60 : 320), c = R.int(l === 1 ? 10 : 50, l === 1 ? 60 : 300), s = a + b + c;
-      if (s > 999) return null;
       return { q:`On the sleigh route, Santa flies ${a} miles to ${t1}, then ${b} miles to ${t2}, then ${c} miles to ${t3}. How many miles is that in all?`, kind:'num', a:s, unit:'miles',
         hint:'Add the three distances. Add two first, then add the third.', steps:[`${a} + ${b} = ${a + b}.`, `${a + b} + ${c} = ${s}.`, `Santa flies ${s} miles.`] }; } },
     // 29 boxes of candy canes (multiples of 10)
-    { lv:[1,2,3], f(R, l){ const A = who(R), n = R.int(2, l === 1 ? 5 : 9), m = l === 1 ? 1 : R.int(2, l === 2 ? 5 : 9), per = m * 10, t = n * per;
+    { lv:[1,2,3], f(R, l){ const n = R.int(2, l === 1 ? 5 : 9), m = l === 1 ? 1 : R.int(2, l === 2 ? 5 : 9), per = m * 10, t = n * per;
       return { q:`A store has ${n} boxes of candy canes. Each box holds ${per} candy canes. How many candy canes is that?`, kind:'num', a:t,
         hint:m === 1 ? 'Count by 10s.' : `Use a basic fact: ${n} × ${m}. Then think "tens".`,
         steps:m === 1 ? [`Count by 10s ${n} times: ${n} × 10 = ${t}.`, `There are ${t} candy canes.`] : [`${n} × ${m} = ${n * m}.`, `So ${n} × ${m} tens = ${n * m} tens = ${t}.`, `There are ${t} candy canes.`] }; } },
@@ -249,7 +253,7 @@
     // 34 ornaments on the tree in rows: missing factor fact
     { lv:[1,2,3], f(R, l){ const r = R.int(2, l === 1 ? 5 : 10), c = R.int(2, l === 1 ? 5 : 10), t = r * c, A = who(R);
       const ans = String(c), q = `${A} hangs ${t} ornaments on a tree in ${r} equal rows. Which number goes in the box? ${r} × ☐ = ${t}`;
-      return { q, kind:'choice', a:ans, choices:choices(ans, [t - r, c + 1, c - 1 > 0 ? c - 1 : c + 2, r]),
+      return { q, kind:'choice', a:ans, choices:choices(ans, [t - r, c + 1, c - 1, r]),
         hint:`Think: what times ${r} equals ${t}? You can divide ${t} ÷ ${r}.`, steps:[`${t} ÷ ${r} = ${c}.`, `${r} × ${c} = ${t}.`, `The missing number is ${c}.`] }; } }
   ];
 

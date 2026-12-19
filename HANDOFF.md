@@ -96,15 +96,21 @@ there).
 |---|---|
 | `q` | The question, plain words |
 | `kind` | `'choice'` (2 to 6 `choices`, the answer `a` among them exactly once, no two alike; the app shuffles them), `'multi'` (choose `n`; `a` is the list of right choices), `'num'` (`a` is a number typed on the keypad: 9 keys at most; checked to 0.000001), or `'plot'` (`a` is `[x, y]` on a `grid` picture) |
-| `unit` | Shown beside the answer box. `'$'` and `'dollars'` print money as money: "$2.90", "2.90 dollars" |
+| `unit` | Shown beside the answer box, always plural (a singular "dollar" there gives away an answer of 1). The answer line makes it singular for 1 or −1 ("1 hour", "1 foot") and sets %, ° and ¢ against the number. `'$'` and `'dollars'` print money as money: "$2.90", "2.90 dollars" |
 | `model` | A picture `mathModel()` draws: `numberline`, `array`, `groups`, `blocks`, `fraction`, `fpics`, `polygon`, `shapes`, `grid`, `bars`, `picto`, `clock`, `coins`, `rect`, `table` |
 | `hint`, `steps` | One sentence behind 💡 Hint; the worked steps behind 🪜 Show me how, also shown with the answer after a miss |
 | `fact` | `'7x8'` or `'56/7'` (`g3.facts`), `'sq49'` (`g5.squares`, `g5.sqword`): a missed fact comes back in Focus facts |
 
 Writing them: made-up names only; plurals that agree ("1 apple", "2 apples"); money with two decimals ($2.50); the
 right choice not always the longest; no picture that shows the answer the question asks for. `tools/check.mjs` runs
-150 problems at each level from every skill and fails on a throw, an answer that cannot be typed, a broken choice list
-or a picture that does not draw. Changing a math file means raising `MATH_V` in `index.html` and the math `?v=` in
+300 problems at each level from every skill and fails on a throw, an answer that cannot be typed, a broken choice list,
+a picture that does not draw, or a kind of question (the same skill, the same first three words) whose right answer is
+the longest choice in 75% of its problems when chance would be 25 points less. It fails too on a kind whose question changes but whose right
+answer is the same one in 75% of its problems (a true-or-false bank picks a true statement half the time: `tfPick` in
+`math/g3geo.js`). `node tools/check.mjs --leans` lists the kinds that come closest. A word answer is the easy one to get wrong: when the right answer is a whole sentence, write
+some wrong ones that are as long (`fairDs` in `math/g5y.js` picks them). Where the wrong answers are fixed sentences, give
+each a long and a short wording and pick one at random ("What mistake did X make?" in `math/g3x.js`), so the longest
+answer is neither always right nor always wrong. Changing a math file means raising `MATH_V` in `index.html` and the math `?v=` in
 `sw.js` together.
 
 ## Releasing

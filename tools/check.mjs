@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Page Quest release checks. Run before every commit and before every release:
 //   node tools/check.mjs            every check; exits 1 and names each failure
-//   node tools/check.mjs --leans    also print the answer-length table for every reading quiz
+//   node tools/check.mjs --leans    also print the answer-length tables: every reading quiz, and the math questions
+//                                   whose right answer is most often the longest choice
 // Plain Node 18 or newer, nothing to install. It only reads files: it never changes one.
 //
 // What it holds:
@@ -13,8 +14,12 @@
 //      when git and origin/main are there; otherwise it says it skipped). A file is read from the iPad's cache first, so
 //      a changed file under an old number never reaches an iPad that has the old one.
 //   4. Every math skill is named in MATH_ORDER and every name there is a skill; each skill's problems keep the contract
-//      (HANDOFF.md, "Math questions"): 150 problems at each level, none throws, every number answer can be typed in
-//      9 keys, every choice list (2 to 6 choices) holds the answer once and no repeats, every picture draws.
+//      (HANDOFF.md, "Math questions"): 300 problems at each level, none throws, every number answer can be typed in
+//      9 keys, every choice list (2 to 6 choices) holds the answer once and no repeats, every picture draws. And no kind
+//      of question (one skill's questions that start with the same three words, names and numbers set aside) has its
+//      right answer as the longest choice in 75% of its problems or more, when chance would be 25 points less: the
+//      children had learned to pick the longest choice. Nor, when its question changes, the same right answer that often
+//      ("False" had been the safe guess in some true-or-false questions).
 //   5. The reading quizzes do not lean on length: in each quiz table the right answer is strictly the longest no more
 //      often than chance allows, and no right answer stands out as longest by 20% and 5 letters (the children had
 //      learned to pick the longest answer). Choose-two questions do not have their right answers as the longest ones.
@@ -143,7 +148,12 @@ section('4. Math: every skill is in MATH_ORDER, and its problems keep the contra
 const MATH_ORDER = constValue('MATH_ORDER'), UNITS = constValue('MATH_UNITS');
 const modelTypes = new Set([...fnSource('mathModel').matchAll(/m\.type === '(\w+)'/g)].map(m => m[1]));
 const helpers = fnSource('esc') + '\n' + fnSource('mkR') + '\n' + fnSource('mathModel');
-const N = 150;
+const N = 300; // 150 missed a kind of question that comes up 1 time in 20: too few of it to judge its lengths
+// a question's first three words with names and numbers set aside: "Ava has 12 apples" and "Ben has 7 apples" are one kind
+const mathNames = new Set();
+for (const f of new Set(Object.values(MATH_FILES).flat())) for (const m of read(`math/${f}.js`).matchAll(/NAMES = \[([^\]]*)\]/g)) for (const n of m[1].matchAll(/'([A-Z][a-z]+)'/g)) mathNames.add(n[1]);
+const nameRe = mathNames.size ? new RegExp('\\b(' + [...mathNames].join('|') + ")('s)?\\b", 'g') : /(?!)/g;
+const plain = q => q.replace(nameRe, 'X').replace(/[−-]?\$?\d[\d,.]*(\/\d+)?/g, '#').replace(/\s+/g, ' ').trim(), stem = q => plain(q).split(' ').slice(0, 3).join(' ');
 for (const band of Object.keys(MATH_FILES)){
   const ctx = vm.createContext({ console });
   vm.runInContext('var window = globalThis;\n' + helpers, ctx);
@@ -156,7 +166,7 @@ for (const band of Object.keys(MATH_FILES)){
   const wrongBand = Object.keys(M).filter(k => !k.startsWith(pre));
   ok(!wrongBand.length, `grade ${band}: every skill loaded for this grade is a grade ${band} skill` + (wrongBand.length ? ': ' + wrongBand.join(' ') : ''));
   const unitIds = new Set((UNITS[band] || []).map(u => u.id));
-  const problems = {};
+  const problems = {}, kinds = new Map();
   const bad = (k, why) => { (problems[k] = problems[k] || new Set()).add(why); };
   for (const k of Object.keys(M).filter(x => x.startsWith(pre))){
     const S = M[k];
@@ -177,6 +187,10 @@ for (const band of Object.keys(MATH_FILES)){
         if (s.length < 2 || s.length > 6) bad(k, `${s.length} choices`);
         if (new Set(s).size !== s.length) bad(k, 'two choices are the same');
         if (s.filter(x => x === String(pr.a)).length !== 1) bad(k, 'the answer is not among the choices exactly once');
+        const L = s.map(x => x.length), ai = s.indexOf(String(pr.a));
+        if (ai >= 0 && s.length >= 2){ const key = k + ' | ' + stem(pr.q), g = kinds.get(key) || { n:0, longest:0, chance:0, ans:new Map(), qs:new Set() }; kinds.set(key, g);
+          g.n++; g.chance += 1 / s.length; if (L[ai] > Math.max(...L.filter((_, j) => j !== ai))) g.longest++;
+          g.ans.set(s[ai], (g.ans.get(s[ai]) || 0) + 1); g.qs.add(plain(pr.q)); }
       } else if (pr.kind === 'multi'){
         const c = Array.isArray(pr.choices) ? pr.choices : [];
         if (!Array.isArray(pr.a) || pr.a.length !== pr.n || pr.a.some(x => !c.includes(x)) || pr.a.length >= c.length || new Set(c.map(String)).size !== c.length) bad(k, 'a choose-several question is not well formed');
@@ -202,6 +216,15 @@ for (const band of Object.keys(MATH_FILES)){
   }
   const ks = Object.keys(problems);
   ok(!ks.length, `grade ${band}: ${N} problems at each level from every skill keep the contract` + (ks.length ? ':\n         ' + ks.map(k => `${k}: ${[...problems[k]].slice(0, 3).join('; ')}`).join('\n         ') : ''));
+  const kr = [...kinds].map(([key, g]) => ({ key, n:g.n, rate:g.longest / g.n, ch:g.chance / g.n })).filter(r => r.n >= 20).sort((a, b) => b.rate - a.rate);
+  const say = r => `${r.key}: ${Math.round(100 * r.rate)}% of ${r.n} (chance ${Math.round(100 * r.ch)}%)`, leans = kr.filter(r => r.rate >= 0.75 && r.rate > r.ch + 0.25);
+  ok(!leans.length, `grade ${band}: no kind of question has its right answer as the longest choice far more often than chance` + (leans.length ? ':\n         ' + leans.map(say).join('\n         ') : ''));
+  if (SHOW_LEANS) { console.log(`  grade ${band}, the kinds of question whose right answer is most often the longest choice:`); for (const r of kr.slice(0, 12)) console.log('    ' + say(r)); }
+  // one right answer most of the time, in a kind whose question changes (3 or more different questions once names and
+  // numbers are set aside: "To round # to the nearest ten" always looks at the ones digit, and that is the lesson)
+  const same = [...kinds].map(([key, g]) => { const [top, c] = [...g.ans].sort((x, y) => y[1] - x[1])[0]; return { key, n:g.n, top, share:c / g.n, ch:g.chance / g.n, qs:g.qs.size }; })
+    .filter(r => r.n >= 20 && r.qs >= 3 && r.share >= 0.75 && r.share > r.ch + 0.25);
+  ok(!same.length, `grade ${band}: no kind of question has the same right answer most of the time` + (same.length ? ':\n         ' + same.map(r => `${r.key}: "${r.top.slice(0, 40)}" in ${Math.round(100 * r.share)}% of ${r.n} (chance ${Math.round(100 * r.ch)}%)`).join('\n         ') : ''));
 }
 
 // ---- 5. reading quizzes do not lean on length ----

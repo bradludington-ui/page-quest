@@ -8,6 +8,7 @@
   // ---------- helpers ----------
   const NAMES = ['Sam','Maya','Leo','Ava','Ben','Lily','Max','Emma','Noah','Mia'];
   const who = R => R.pick(NAMES);
+  const heShe = A => /^(Sam|Leo|Ben|Max|Noah)$/.test(A) ? 'he' : 'she';
   // answer first, then up to 3 unique distractors (never equal to the answer)
   function choices(ans, ds){
     const out = [String(ans)];
@@ -15,6 +16,9 @@
     return out;
   }
   const TF = ['True', 'False'];
+  // a statement from a bank, true half the time: the banks hold more true statements than false ones, and "True" had
+  // become the safe guess
+  const tfPick = (R, bank) => { const want = R.chance(.5), pool = bank.filter(x => !!x[1] === want); return R.pick(pool.length ? pool : bank); };
   const NM = { 3:'triangle', 4:'quadrilateral', 5:'pentagon', 6:'hexagon', 7:'heptagon', 8:'octagon' };
   const PRE = { 3:'tri', 4:'quad', 5:'penta', 6:'hexa', 7:'hepta', 8:'octa' };
   const TIP = { 3:'tri- means 3 (like a tricycle)', 4:'quad- means 4', 5:'penta- means 5', 6:'hexa- means 6', 7:'hepta- means 7', 8:'octa- means 8 (like an octopus)' };
@@ -38,13 +42,22 @@
       if (lv < 30) return false; const cos = (u[0] * v[0] + u[1] * v[1]) / (lu * lv);
       if (cos < Math.cos(150 * Math.PI / 180) || cos > Math.cos(22 * Math.PI / 180)) return false; }
     return true; }
+  // the longest side is at least 1.25 times the shortest, so a shape called "not all the same length" looks it
+  function lopsided(p){ const n = p.length, L = p.map((a, i) => Math.hypot(p[(i + 1) % n][0] - a[0], p[(i + 1) % n][1] - a[1]));
+    return Math.max(...L) >= 1.25 * Math.min(...L); }
+  // a quadrilateral with NO parallel sides: each pair of opposite sides is about 25 degrees off, so a child can see them close in.
+  // ('irregular-quad' in index.html has two opposite sides only 1.2 degrees apart: it reads as a trapezoid.)
+  const QUAD_NOPAR = [[10,25],[185,55],[155,140],[25,175]];
+  // used when irr finds nothing in 200 tries (an octagon passes about 1 try in 40). Each passes okPoly and lopsided.
+  // It used to fall back to a REGULAR polygon, drawn under "its sides are not all the same length".
+  const IRR_FIX = { 3:[[123,45],[100,172],[41,94]], 4:QUAD_NOPAR, 5:[[42,146],[52,43],[139,28],[174,95],[107,172]],
+    6:[[123,150],[73,154],[29,102],[54,39],[139,41],[162,86]], 7:[[66,152],[40,106],[59,52],[110,39],[168,83],[157,131],[106,162]],
+    8:[[47,22],[147,23],[181,56],[183,116],[134,171],[78,176],[26,135],[16,65]] };
   // an irregular polygon with n sides: corners at sorted angles around the middle, so the sides never cross
-  function irr(R, n){ for (let t = 0; t < 80; t++){ const off = R.rand() * Math.PI * 2, p = [];
+  function irr(R, n){ for (let t = 0; t < 200; t++){ const off = R.rand() * Math.PI * 2, p = [];
       for (let i = 0; i < n; i++){ const a = off + (i + (R.rand() - .5) * .55) * 2 * Math.PI / n, r = R.int(54, 84); p.push([r1(100 + r * Math.cos(a)), r1(98 + r * Math.sin(a))]); }
-      if (okPoly(p)) return p; }
-    return reg(n, .3); }
-  const SIDES = { triangle:3, 'right-triangle':3, 'irregular-triangle':3, square:4, rectangle:4, rhombus:4, parallelogram:4, trapezoid:4, 'right-trapezoid':4, kite:4, 'irregular-quad':4,
-    pentagon:5, 'irregular-pentagon':5, house:5, hexagon:6, 'irregular-hexagon':6, 'l-shape':6, heptagon:7, 'irregular-heptagon':7, arrow:7, octagon:8, 'irregular-octagon':8, star:10, cross:12 };
+      if (okPoly(p) && lopsided(p)) return p; }
+    return IRR_FIX[n].map(q => q.slice()); }
   // shapes with a "dent" (an inside corner): still polygons
   const DENT = { 4:[[[100,20],[180,170],[100,120],[20,170]]], 5:[[[20,30],[180,30],[180,170],[100,100],[20,170]]],
     8:[[[20,25],[180,25],[180,75],[125,75],[125,180],[75,180],[75,75],[20,75]]] };
@@ -57,7 +70,6 @@
     const L3 = { 3:['irregular-triangle'], 4:['kite','irregular-quad'], 5:['house','irregular-pentagon'], 6:['l-shape','irregular-hexagon'], 7:['arrow','irregular-heptagon'], 8:['irregular-octagon'] };
     if (DENT[n] && c < .2) return { pts:R.pick(DENT[n]) };
     return c < .5 ? { shape:R.pick(L3[n]) } : { pts:irr(R, n) }; }
-  const isReg = m => m.shape && ['triangle','square','pentagon','hexagon','heptagon','octagon'].includes(m.shape);
 
   // shapes that are NOT polygons, and why
   const NONPOLY = [
@@ -129,7 +141,9 @@
         steps:[ `${Cap(an(NM[n]))} has ${n} sides.`, `Shape ${'ABCD'[k]} has ${n} sides.`, `Answer: ${'ABCD'[k]}.`] }; } },
     // is this a polygon? (pick the reason)
     { lv:[1,2,3], f(R, lvl){ const yes = R.chance(.45), np = nonPoly(R, lvl), n = R.int(3, 8);
-      const Y = 'Yes. It is closed and all its sides are straight.', C = 'No. It has a curved side.', O = 'No. It is not closed.', E = 'No. Its sides are not all the same length.';
+      // E (never right) is said in full half the time, so the Yes reason is not the longest choice every time it is right
+      const Y = 'Yes. It is closed and all its sides are straight.', C = 'No. It has a curved side.', O = 'No. It is not closed.',
+        E = R.chance(.5) ? 'No. Its sides are not all the same length.' : 'No. Its sides are not all the same length, so it is not a polygon.';
       const ans = yes ? Y : np.why === 'curve' ? C : O;
       return { q:'Is this shape a polygon? Pick the best answer.', kind:'choice', a:ans, choices:[Y, C, O, E], model:Object.assign({ type:'polygon' }, yes ? polyFor(R, Math.max(2, lvl), n) : np.m),
         hint:'Polygon check: closed? all straight sides? (The sides do NOT have to be the same length.)',
@@ -202,22 +216,26 @@
     // error analysis with a drawing
     { lv:[1,2,3], f(R, lvl){ const A = who(R), n = R.int(3, 8), m = polyFor(R, lvl, n);
       const right = R.chance(.4), c = right ? n : (n === 8 ? 7 : n === 3 ? 4 : n + R.pick([-1, 1]));
-      const he = /^(Sam|Leo|Ben|Max|Noah)$/.test(A) ? 'he' : 'she';
+      const he = heShe(A);
       const ans = right ? `Yes. It has ${n} sides.` : `No. It has ${n} sides, so it is ${an(NM[n])}.`;
+      // a wrong count is never n (c + 1 is n when c = n - 1), and the wrong "Yes" choices are as long as the answer
       const ds = right ? [`No. It has ${n + 1} sides.`, `No. Its sides must all be the same length.`, `No. It has ${n - 1} sides.`]
-                       : [`Yes. It has ${c} sides.`, `No. It has ${c + 1} sides.`, `Yes. It looks close enough.`];
+                       : [`Yes. It has ${c} sides, so it is ${an(NM[c])}.`, `No. It has ${c === n - 1 ? n + 1 : c + 1} sides.`, `Yes. It looks close enough to ${an(NM[c])}.`];
       return { q:`${A} says this shape is ${an(NM[c])}. Is ${he} right?`, kind:'choice', a:ans, choices:choices(ans, ds), model:Object.assign({ type:'polygon' }, m),
         hint:'Count the sides yourself. Then check the name.',
         steps:[ `Count the sides: ${n}.`, `${Cap(an(NM[n]))} has ${n} sides.`, right ? `${A} is right.` : `${A} is not right. It is ${an(NM[n])}.`] }; } },
-    // irregular still has the name
-    { lv:[1,2,3], f(R, lvl){ const n = R.int(3, 8), A = who(R), ans = `No. It has ${n} straight sides, so it is still ${an(NM[n])}.`;
-      const m = lvl === 1 ? { shape:{3:'irregular-triangle',4:'irregular-quad',5:'irregular-pentagon',6:'irregular-hexagon',7:'irregular-heptagon',8:'irregular-octagon'}[n] } : { pts:irr(R, n) };
+    // irregular still has the name. Each wrong choice comes short or long, so the right one is the longest about one time in four
+    { lv:[1,2,3], f(R, lvl){ const n = R.int(3, 8), A = who(R), ans = `No. It has ${n} sides, so it is still ${an(NM[n])}.`, m2 = n === 8 ? 7 : n + 1;
+      // level 1 draws a fixed lopsided shape: the page's own irregular pentagon, hexagon and heptagon have sides within 13%
+      // of each other, too even to show "its sides are not all the same length"
+      const m = lvl === 1 ? { pts:IRR_FIX[n].map(q => q.slice()) } : { pts:irr(R, n) };
       return { q:`${A} says this is not ${an(NM[n])} because its sides are not all the same length. Is ${A} right?`, kind:'choice', a:ans,
-        choices:choices(ans, [`Yes. ${Cap(pls(NM[n]))} must have equal sides.`, `Yes. It is not a polygon.`, `No. It is ${an(NM[n === 8 ? 7 : n + 1])}.`]), model:Object.assign({ type:'polygon' }, m),
+        choices:choices(ans, [R.chance(.5) ? `Yes. ${Cap(pls(NM[n]))} must have equal sides.` : `Yes. ${Cap(pls(NM[n]))} must have sides that are all the same length.`,
+          R.chance(.5) ? 'Yes. It is not a polygon.' : 'Yes. A shape with sides of different lengths is not a polygon.', R.chance(.5) ? `No. It is ${an(NM[m2])}.` : `No. It has ${m2} sides, so it is ${an(NM[m2])}.`]), model:Object.assign({ type:'polygon' }, m),
         hint:'Does the name depend on the side lengths, or on how many sides there are?',
         steps:[ `Count the sides: ${n}.`, 'Sides can be different lengths. The name only depends on how many sides.', `It is still ${an(NM[n])}.`] }; } },
     // regular and irregular: same name
-    { lv:[1,2,3], f(R, lvl){ const n = R.int(3, 8), ans = Cap(NM[n]), sw = R.chance(.5);
+    { lv:[1,2,3], f(R, lvl){ const n = R.int(3, 8), ans = Cap(NM[n]);
       const a = { pts:reg(n, R.pick([0, Math.PI / n])) }, b = { pts:irr(R, n) };
       return { q:'Shape A has equal sides. Shape B does not. What is the name of BOTH shapes?', kind:'choice', a:ans, choices:choices(ans, near(n)),
         model:{ type:'shapes', items:[Object.assign({ label:'A' }, a), Object.assign({ label:'B' }, b)] },
@@ -248,9 +266,9 @@
     { lv:[1,2,3], f(R, lvl){ const n = R.int(3, lvl === 1 ? 6 : 8);
       return { q:`Add the number of sides and the number of vertices of ${an(NM[n])}. What do you get?`, kind:'num', a:2 * n,
         hint:'A polygon has the same number of sides and vertices.', steps:[ `${Cap(an(NM[n]))} has ${n} sides and ${n} vertices.`, `${n} + ${n} = ${2 * n}.`] }; } },
-    // square corners in a polygon
+    // square corners in a polygon (this house has its own points: the 'house' drawing's roof corner is 98 degrees, close to square)
     { lv:[2,3], f(R, lvl){ const S = R.pick([
-        { m:{ shape:'house' }, k:2, n:5 }, { m:{ shape:'right-triangle', right:[1] }, k:1, n:3 }, { m:{ shape:'right-trapezoid' }, k:2, n:4 },
+        { m:{ pts:[[100,30],[178,80],[178,180],[22,180],[22,80]] }, k:2, n:5 }, { m:{ shape:'right-triangle', right:[1] }, k:1, n:3 }, { m:{ shape:'right-trapezoid' }, k:2, n:4 },
         { m:{ pts:[[30,30],[170,30],[170,120],[100,175],[30,175]] }, k:3, n:5 }, { m:{ shape:'rectangle' }, k:4, n:4 },
         { m:{ pts:[[30,30],[120,30],[175,85],[175,175],[30,175]] }, k:3, n:5 }, { m:{ shape:'pentagon' }, k:0, n:5 }, { m:{ shape:'hexagon' }, k:0, n:6 } ]);
       return { q:`How many right angles (square corners) does this ${NM[S.n]} have?`, kind:'num', a:S.k, model:Object.assign({ type:'polygon' }, S.m),
@@ -281,6 +299,9 @@
     Parallelogram:['Quadrilateral'], Trapezoid:['Quadrilateral'] };
   const DESC = { Square:'4 equal sides and 4 right angles', Rectangle:'4 right angles, and its sides are not all equal', Rhombus:'4 equal sides, but no right angles',
     Parallelogram:'2 pairs of parallel sides, but no right angles and not all sides equal', Trapezoid:'only 1 pair of parallel sides' };
+  // DESC tells what one drawing has. LOOK is what EVERY shape with the name has (a square is a rectangle and a rhombus too).
+  const LOOK = { Square:'4 equal sides and 4 right angles', Rectangle:'4 right angles', Rhombus:'4 equal sides', Parallelogram:'2 pairs of parallel sides',
+    Trapezoid:'exactly 1 pair of parallel sides' };
   // drawings: rt = right angles, par = pairs of parallel sides, lv = lowest level that uses it
   const QD = {
     Square:[ { m:{ shape:'square' }, rt:4, par:2, lv:1 }, { m:{ pts:[[50,40],[150,40],[150,140],[50,140]] }, rt:4, par:2, lv:1 },
@@ -295,7 +316,7 @@
     Trapezoid:[ { m:{ shape:'trapezoid' }, rt:0, par:1, lv:1 }, { m:{ pts:[[10,45],[190,45],[140,155],[60,155]] }, rt:0, par:1, lv:2 }, { m:{ shape:'right-trapezoid' }, rt:2, par:1, lv:2 },
       { m:{ pts:[[40,40],[120,40],[185,155],[15,155]] }, rt:0, par:1, lv:2 }, { m:{ pts:[[40,20],[160,60],[160,140],[40,180]] }, rt:0, par:1, lv:3 } ]
   };
-  const NOPAR = [ { m:{ shape:'kite' } }, { m:{ shape:'irregular-quad' } }, { m:{ pts:[[100,20],[180,170],[100,120],[20,170]] } } ];
+  const NOPAR = [ { m:{ shape:'kite' } }, { m:{ pts:QUAD_NOPAR } }, { m:{ pts:[[100,20],[180,170],[100,120],[20,170]] } } ];
   const qd = (R, nm, lvl) => R.pick(QD[nm].filter(d => d.lv <= lvl));
   const notQuad = (R, lvl) => R.pick([3, 5, 6, 8].map(n => () => polyFor(R, lvl, n)))();
   const QSTAT = {
@@ -306,8 +327,8 @@
     Trapezoid:{ T:['It has exactly 1 pair of parallel sides.'], F:['It has 2 pairs of parallel sides.','All 4 sides are equal.','It has 5 vertices.'] }
   };
   const QCLUE = [
-    { c:'4 right angles, but the sides are not all equal', a:'Rectangle', ds:['Square','Rhombus','Trapezoid'], why:'A square has all sides equal, so it is out. A rhombus and a trapezoid do not have 4 right angles.' },
-    { c:'4 equal sides and 4 right angles', a:'Square', ds:['Rhombus','Trapezoid','Pentagon'], why:'A rhombus has equal sides but no square corners.' },
+    { c:'4 right angles, but the sides are not all equal', a:'Rectangle', ds:['Square','Rhombus','Trapezoid'], why:'A square has all sides equal, so it is out. A rhombus has all sides equal too, so it is out. A trapezoid cannot have 4 right angles.' },
+    { c:'4 equal sides and 4 right angles', a:'Square', ds:['Rhombus','Trapezoid','Pentagon'], why:'A rhombus has 4 equal sides, but it does not have to have square corners. 4 equal sides and 4 right angles make a square.' },
     { c:'4 equal sides but no right angles', a:'Rhombus', ds:['Square','Rectangle','Trapezoid'], why:'A square has right angles, so it is out.' },
     { c:'only 1 pair of parallel sides', a:'Trapezoid', ds:['Square','Rectangle','Rhombus'], why:'Squares, rectangles and rhombuses have 2 pairs of parallel sides.' },
     { c:'2 pairs of parallel sides, no right angles, and sides that are not all equal', a:'Parallelogram', ds:['Rectangle','Square','Trapezoid'], why:'Rectangles and squares have right angles. A trapezoid has only 1 pair of parallel sides.' }
@@ -317,7 +338,7 @@
     { q:'I am a quadrilateral, but not a parallelogram. I have 1 pair of parallel sides. What am I?', a:'Trapezoid', ds:['Rectangle','Rhombus','Square'], why:'Only 1 pair of parallel sides means a trapezoid.' },
     { q:'I am a parallelogram with 4 right angles, but my sides are not all equal. What am I?', a:'Rectangle', ds:['Square','Rhombus','Trapezoid'], why:'Right angles but not all sides equal: a rectangle.' },
     { q:'I am a parallelogram with 4 equal sides and no square corners. What am I?', a:'Rhombus', ds:['Square','Rectangle','Trapezoid'], why:'Equal sides with no square corners: a rhombus.' },
-    { q:'I have 4 sides and 4 vertices, but I am not a square, a rectangle, a rhombus or a parallelogram. My top and bottom are parallel. What am I?', a:'Trapezoid', ds:['Pentagon','Triangle','Hexagon'], why:'4 sides with one pair of parallel sides: a trapezoid.' },
+    { q:'I have 4 sides and 4 vertices, but I am not a square, a rectangle, a rhombus or a parallelogram. My top and bottom are parallel. What am I?', a:'Trapezoid', ds:['Parallelogram','Pentagon','Hexagon'], why:'4 sides with one pair of parallel sides: a trapezoid.' },
     { q:'A rhombus has 4 right angles. What else can we call it?', a:'Square', ds:['Trapezoid','Triangle','Pentagon'], why:'4 equal sides and 4 right angles make a square.' },
     { q:'A rectangle has 4 sides that are all the same length. What else can we call it?', a:'Square', ds:['Trapezoid','Triangle','Hexagon'], why:'4 right angles and 4 equal sides make a square.' }
   ];
@@ -338,16 +359,17 @@
     ['A triangle is a quadrilateral.', false, 'A triangle has 3 sides, not 4.'],
     ['A square can be called a parallelogram.', true, 'A square has 2 pairs of parallel sides.']
   ];
+  // The right answer is a reason, so it is often the longest choice. Two of these seven also offer a wrong reason as long
+  // (the misconception said in full), which leaves the right answer the longest in 2 of the 7, about chance.
   const QERR = [
-    { s:'Rhombus', claim:'this shape is a square because all 4 sides are equal', a:'No. Its corners are not right angles, so it is a rhombus.', ds:['Yes. All 4 sides are equal.','No. It is a trapezoid.','No. It has 5 sides.'], why:'A square also needs 4 right angles.' },
+    { s:'Rhombus', claim:'this shape is a square because all 4 sides are equal', a:'No. Its corners are not right angles, so it is a rhombus.', ds:['Yes. All 4 sides are equal, and that is all a square needs.','No. It is a trapezoid.','No. It has 5 sides.'], why:'A square also needs 4 right angles.' },
     { s:'Square', claim:'this shape is NOT a rectangle', a:'No. It has 4 right angles, so it is a rectangle too.', ds:['Yes. A rectangle cannot have 4 equal sides.','Yes. It is only a square.','Yes. It is a trapezoid.'], why:'Every square has 4 right angles, so every square is a rectangle.' },
-    { s:'Trapezoid', claim:'this shape is a parallelogram', a:'No. Only 1 pair of sides is parallel, so it is a trapezoid.', ds:['Yes. It has parallel sides.','Yes. It has 4 sides.','No. It is a rectangle.'], why:'A parallelogram needs 2 pairs of parallel sides.' },
+    { s:'Trapezoid', claim:'this shape is a parallelogram', a:'No. Only 1 pair of sides is parallel, so it is a trapezoid.', ds:['Yes. It has a pair of parallel sides, and that makes it a parallelogram.','Yes. It has 4 sides.','No. It is a rectangle.'], why:'A parallelogram needs 2 pairs of parallel sides.' },
     { s:'Rectangle', claim:'this shape is a parallelogram', a:'Yes. It has 2 pairs of parallel sides.', ds:['No. A parallelogram cannot have right angles.','No. It is only a rectangle.','No. It has only 1 pair of parallel sides.'], why:'A rectangle has 2 pairs of parallel sides, so it is a parallelogram too.' },
     { s:'Parallelogram', claim:'this shape is a rectangle', a:'No. It has no right angles.', ds:['Yes. It has 2 pairs of parallel sides.','Yes. Its opposite sides are equal.','No. It has 5 sides.'], why:'A rectangle needs 4 right angles.' },
     { s:'Square', claim:'this shape is a rhombus', a:'Yes. All 4 sides are equal.', ds:['No. A rhombus cannot have right angles.','No. It is only a square.','No. It has only 1 pair of parallel sides.'], why:'A square has 4 equal sides, so it is a rhombus too.' },
     { s:'Rhombus', claim:'this shape is a parallelogram', a:'Yes. It has 2 pairs of parallel sides.', ds:['No. It has no right angles.','No. It is a trapezoid.','No. Its sides are all equal.'], why:'Its opposite sides are parallel.' }
   ];
-  const sayYes = A => /^(Sam|Leo|Ben|Max|Noah)$/.test(A) ? 'he' : 'she';
   const UNITS = ['cm', 'in', 'ft', 'm'];
 
   // side-length drawings: labels outside each side (or ? for the one to find)
@@ -385,7 +407,7 @@
       return { q:'How many sides of this shape are the same length?', kind:'num', a:4, model:Object.assign({ type:'polygon' }, d.m),
         hint:'Compare the lengths of the sides.', steps:[ `This is ${an(nm.toLowerCase())}.`, `${Cap(an(nm.toLowerCase()))} has 4 equal sides.`] }; } },
     // true or false
-    { lv:[1,2,3], f(R, lvl){ const [s, t, why] = R.pick(lvl === 1 ? QTF.filter((x, i) => [0,1,5,6,7,9,11,13].includes(i)) : QTF), ans = t ? 'True' : 'False';
+    { lv:[1,2,3], f(R, lvl){ const [s, t, why] = tfPick(R, lvl === 1 ? QTF.filter((x, i) => [0,1,5,6,7,9,11,13].includes(i)) : QTF), ans = t ? 'True' : 'False';
       return { q:`True or false? ${s}`, kind:'choice', a:ans, choices:TF, hint:'Think about what each shape must have.', steps:[ why, `So it is ${ans.toLowerCase()}.`] }; } },
     // which name does NOT fit this shape
     { lv:[1,2,3], f(R, lvl){ const nm = R.pick(['Square','Rectangle','Rhombus','Parallelogram']), d = qd(R, nm, lvl);
@@ -423,9 +445,14 @@
     { lv:[1,2,3], f(R, lvl){ const nm = R.pick(QN), k = R.int(0, 3);
       // distractors must truly not be that kind of shape
       const pool = QN.filter(x => x !== nm && !ALSO[x].includes(nm) && !ALSO[nm].includes(x));
-      const items = []; for (let i = 0; i < 4; i++){ items.push(Object.assign({ label:'ABCD'[i] }, i === k ? qd(R, nm, lvl).m : (pool.length && R.chance(.7) ? qd(R, R.pick(pool), lvl).m : notQuad(R, lvl)))); }
+      // the 3 wrong drawings are all different, or the answer is just the odd one out
+      const items = [], seen = [];
+      for (let i = 0; i < 4; i++){ let m = i === k ? qd(R, nm, lvl).m : null, g = 0;
+        if (!m) do { m = pool.length && R.chance(.7) ? qd(R, R.pick(pool), lvl).m : notQuad(R, lvl); } while (seen.includes(JSON.stringify(m)) && ++g < 20);
+        if (i !== k) seen.push(JSON.stringify(m));
+        items.push(Object.assign({ label:'ABCD'[i] }, m)); }
       return { q:`${ROWQ} Which shape is ${an(nm.toLowerCase())}?`, kind:'choice', a:'ABCD'[k], choices:ABCD(4), model:{ type:'shapes', items },
-        hint:`${Cap(an(nm.toLowerCase()))} has ${DESC[nm]}.`, steps:[ `Look for ${DESC[nm]}.`, `Shape ${'ABCD'[k]} is ${an(nm.toLowerCase())}.`] }; } },
+        hint:`${Cap(an(nm.toLowerCase()))} has ${LOOK[nm]}.`, steps:[ `Look for a quadrilateral with ${LOOK[nm]}.`, `Shape ${'ABCD'[k]} is ${an(nm.toLowerCase())}.`] }; } },
     // which is NOT a parallelogram (row)
     { lv:[1,2,3], f(R, lvl){ const k = R.int(0, 3), par = R.shuffle(['Square','Rectangle','Rhombus','Parallelogram']), odd = R.chance(.6) ? qd(R, 'Trapezoid', lvl).m : R.pick(NOPAR).m;
       const items = []; let j = 0; for (let i = 0; i < 4; i++) items.push(Object.assign({ label:'ABCD'[i] }, i === k ? odd : qd(R, par[j++], lvl).m));
@@ -445,8 +472,8 @@
       return { q:`${ROWQ} How many of these shapes have 4 right angles?`, kind:'num', a:k, model:{ type:'shapes', items:R.shuffle(ys.concat(ns)).map((m, i) => Object.assign({ label:'ABCD'[i] }, m)) },
         hint:'Look for shapes where every corner is a square corner.', steps:[ 'Squares and rectangles have 4 right angles.', `There ${k > 1 ? 'are' : 'is'} ${k}.`] }; } },
     // error analysis
-    { lv:[1,2,3], f(R, lvl){ const it = R.pick(QERR), A = who(R), d = qd(R, it.s, Math.max(lvl, 1));
-      return { q:`${A} says ${it.claim}. Is ${sayYes(A)} right?`, kind:'choice', a:it.a, choices:choices(it.a, it.ds), model:Object.assign({ type:'polygon' }, d.m),
+    { lv:[1,2,3], f(R, lvl){ const it = R.pick(QERR), A = who(R), d = qd(R, it.s, lvl);
+      return { q:`${A} says ${it.claim}. Is ${heShe(A)} right?`, kind:'choice', a:it.a, choices:choices(it.a, it.ds), model:Object.assign({ type:'polygon' }, d.m),
         hint:'Check the sides, the corners and the parallel sides.', steps:[ it.why, `Answer: ${it.a}`] }; } },
     // which sentence is true about this shape
     { lv:[1,2,3], f(R, lvl){ const nm = R.pick(QN), d = qd(R, nm, lvl), S = QSTAT[nm], ans = R.pick(S.T);
@@ -480,12 +507,18 @@
     // is this a quadrilateral?
     { lv:[1,2,3], f(R, lvl){ const yes = R.chance(.5), n = yes ? 4 : R.pick([3, 5, 6]), m = yes ? (R.chance(.4) ? R.pick(NOPAR).m : qd(R, R.pick(QN), lvl).m) : polyFor(R, lvl, n);
       const Y = 'Yes. It has 4 straight sides.', ans = yes ? Y : `No. It has ${n} sides.`;
-      return { q:'Is this shape a quadrilateral?', kind:'choice', a:ans, choices:choices(ans, [Y, `No. It has ${n === 4 ? 5 : n === 3 ? 4 : n - 1} sides.`, 'No. Its sides are not equal.', 'No. It has no right angles.']), model:Object.assign({ type:'polygon' }, m),
+      // a "No" choice with a reason that may be true of the drawing ("its sides are not equal") is never offered beside a "No" answer;
+      // and a "Yes" answer is not always the longest choice
+      const ds = yes ? R.shuffle(['No. It has 5 sides.', 'No. Its sides are not all the same length.', 'No. It has no right angles.', 'No. It is not a square.']).slice(0, 3)
+                     : [Y, `Yes. It has ${n} sides.`, `No. It has ${n === 5 ? 6 : 5} sides.`];
+      return { q:'Is this shape a quadrilateral?', kind:'choice', a:ans, choices:choices(ans, ds), model:Object.assign({ type:'polygon' }, m),
         hint:'A quadrilateral is any polygon with 4 sides. The sides do not need to be equal.', steps:[ `Count the sides: ${n}.`, yes ? 'Any shape with 4 straight sides is a quadrilateral.' : `It needs 4 sides to be a quadrilateral.`] }; } },
-    // another true name
-    { lv:[2,3], f(R, lvl){ const nm = R.pick(['Square','Rectangle','Rhombus']), d = qd(R, nm, lvl), ans = R.pick(ALSO[nm].filter(x => x !== 'Quadrilateral'));
-      const ds = QN.filter(x => x !== nm && !ALSO[nm].includes(x)).concat(['Pentagon','Triangle']);
-      return { q:`This shape is ${an(nm.toLowerCase())}. Which other name is ALSO true for it?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle(ds)), model:Object.assign({ type:'polygon' }, d.m),
+    // another true name. Quadrilateral counts too: without it, a rectangle's and a rhombus's only other name was parallelogram,
+    // and "Parallelogram" was the answer 3 times in 4. The true names are the long ones, so three times in four one wrong
+    // choice is a long name that is not true
+    { lv:[2,3], f(R, lvl){ const nm = R.pick(['Square','Rectangle','Rhombus']), d = qd(R, nm, lvl), ans = R.pick(ALSO[nm]);
+      const short = R.shuffle(QN.filter(x => x !== nm && !ALSO[nm].includes(x)).concat(['Pentagon','Triangle'])), ds = R.chance(.25) ? short : [R.pick(['Rectangular prism', 'Irregular pentagon', 'Irregular hexagon'])].concat(short);
+      return { q:`This shape is ${an(nm.toLowerCase())}. Which other name is ALSO true for it?`, kind:'choice', a:ans, choices:choices(ans, ds), model:Object.assign({ type:'polygon' }, d.m),
         hint:'A shape can have more than one name. Check what it has.', steps:[ `It has ${DESC[nm]}.`, `So it is also ${an(ans.toLowerCase())}.`] }; } }
   ];
   M['g3.quads'] = { name:'Quadrilaterals', unit:'g3u4', gen(R, lvl){ return pickType(R, QUAD_T, lvl); } };
@@ -530,7 +563,7 @@
     { pts:HX, cuts:[ln(HX[3], HX[0])], parts:'2 trapezoids', nm:'Hexagon', s:6, lv:1 },
     { pts:TRI, cuts:[[57.3,100,142.7,100]], parts:'a triangle and a trapezoid', nm:'Triangle', s:3, lv:3 },
     { pts:[[60,60],[140,60],[190,140],[10,140]], cuts:[[60,60,60,140],[140,60,140,140]], parts:'a square and 2 triangles', nm:'Trapezoid', s:4, lv:2 },
-    { pts:[[10,65],[190,65],[190,125],[10,125]], cuts:[[70,65,70,125],[130,65,130,125]], parts:'3 squares', nm:'Rectangle', s:4, lv:2, no:['3 rectangles'] },
+    { pts:[[10,65],[190,65],[190,125],[10,125]], cuts:[[70,65,70,125],[130,65,130,125]], parts:'3 squares', nm:'Rectangle', s:4, lv:2, no:['3 rectangles','3 rhombuses'] },
     { pts:[[20,20],[90,20],[90,110],[180,110],[180,180],[20,180]], cuts:[[90,110,90,180]], parts:'2 rectangles', nm:'Hexagon', s:6, lv:3 },
     { pts:PRH, cuts:[ln(PRH[1], PRH[3])], parts:'2 triangles', nm:'Rhombus', s:4, lv:2 },
     { pts:PTRAP, cuts:[[60,80.7,100,150],[140,80.7,100,150]], parts:'3 triangles', nm:'Trapezoid', s:4, lv:2 },
@@ -540,13 +573,13 @@
   const JOIN_P = ['a square and a triangle','2 squares','2 triangles','a rectangle and a triangle','2 trapezoids','a triangle and a trapezoid','a square and 2 triangles','3 squares','2 rectangles','3 triangles','6 triangles','3 rhombuses','2 pentagons','4 triangles'];
   const TRUE_ALSO = { Square:['Rectangle','Rhombus','Parallelogram'], Rectangle:['Parallelogram'], Rhombus:['Parallelogram'], Parallelogram:[], Trapezoid:[], Triangle:[], Pentagon:[], Hexagon:[] };
   const nameDs = a => ['Triangle','Square','Rectangle','Pentagon','Hexagon','Trapezoid','Octagon','Rhombus'].filter(x => x !== a && !TRUE_ALSO[a].includes(x));
-  // pattern blocks drawn as a whole: q, answer, why
+  // pattern blocks drawn as a whole: q, answer, why. (No colour words here: the drawing is not coloured like the blocks.)
   const PB = [
-    { pts:HX, cuts:hxC([0,1,2,3,4,5]), q:'How many green triangle blocks make this yellow hexagon?', a:6, why:'Count the triangles around the middle: 6.', lv:1 },
-    { pts:HX, cuts:hxC([0,2,4]), q:'How many blue rhombus blocks make this yellow hexagon?', a:3, why:'Count the rhombuses: 3.', lv:1 },
-    { pts:HX, cuts:[ln(HX[3], HX[0])], q:'How many red trapezoid blocks make this yellow hexagon?', a:2, why:'The cut makes a top half and a bottom half: 2 trapezoids.', lv:1 },
-    { pts:PTRAP, cuts:[[60,80.7,100,150],[140,80.7,100,150]], q:'How many green triangle blocks make this red trapezoid?', a:3, why:'Count the triangles: 3.', lv:1 },
-    { pts:PRH, cuts:[ln(PRH[1], PRH[3])], q:'How many green triangle blocks make this blue rhombus?', a:2, why:'The cut splits the rhombus into 2 triangles.', lv:1 },
+    { pts:HX, cuts:hxC([0,1,2,3,4,5]), q:'How many triangle blocks make this hexagon?', a:6, why:'Count the triangles around the middle: 6.', lv:1 },
+    { pts:HX, cuts:hxC([0,2,4]), q:'How many rhombus blocks make this hexagon?', a:3, why:'Count the rhombuses: 3.', lv:1 },
+    { pts:HX, cuts:[ln(HX[3], HX[0])], q:'How many trapezoid blocks make this hexagon?', a:2, why:'The cut makes a top half and a bottom half: 2 trapezoids.', lv:1 },
+    { pts:PTRAP, cuts:[[60,80.7,100,150],[140,80.7,100,150]], q:'How many triangle blocks make this trapezoid?', a:3, why:'Count the triangles: 3.', lv:1 },
+    { pts:PRH, cuts:[ln(PRH[1], PRH[3])], q:'How many triangle blocks make this rhombus?', a:2, why:'The cut splits the rhombus into 2 triangles.', lv:1 },
     { pts:HX, cuts:[ln(HX[3], HX[0])].concat(hxC([1,2])), q:'This hexagon is made of 1 trapezoid and some triangles. How many triangles?', a:3, why:'The bottom half is cut into 3 triangles.', lv:2 },
     { pts:HX, cuts:[ln(HX[3], HX[0])].concat(hxC([4])), q:'This hexagon is made of 1 trapezoid, 1 rhombus and some triangles. How many triangles?', a:1, why:'The top half is 1 rhombus and 1 triangle.', lv:2 },
     { pts:HX, cuts:hxC([0,2,3,4]), q:'This hexagon is made of 2 rhombuses and some triangles. How many triangles?', a:2, why:'Besides the 2 rhombuses there are 2 triangles.', lv:2 }
@@ -578,12 +611,13 @@
     ['Every straight cut across a triangle makes 2 triangles.', false, 'A cut across the middle makes a triangle and a trapezoid.'],
     ['Two triangles can be put together to make a parallelogram.', true, 'Cut a parallelogram from corner to corner: you get 2 triangles.']
   ];
+  // as QERR: two of the six wrong reasons are said in full, so the right answer is the longest in 1 of the 6
   const CERR = [
     { c:'cutting a square from corner to corner makes 2 rectangles', a:'No. It makes 2 triangles.', ds:['Yes. Each piece has 4 sides.','No. It makes 2 squares.','No. It makes a pentagon.'], why:'Each piece has 3 sides.' },
     { c:'2 trapezoid blocks make a hexagon', a:'Yes. Each trapezoid is half of the hexagon.', ds:['No. It takes 3 trapezoids.','No. It takes 6 trapezoids.','No. Trapezoids make a square.'], why:'Two halves make a whole hexagon.' },
     { c:'it takes 4 rhombus blocks to make a hexagon', a:'No. It takes 3 rhombuses.', ds:['Yes. A hexagon has 4 parts.','No. It takes 6 rhombuses.','No. It takes 2 rhombuses.'], why:'A hexagon is 6 triangles, and each rhombus is 2 triangles: 6 ÷ 2 = 3.' },
-    { c:'a square and a triangle put together like a house make a hexagon', a:'No. The new shape has 5 sides, so it is a pentagon.', ds:['Yes. 4 sides + 3 sides makes about 6.','No. It makes a heptagon.','No. It makes a square.'], why:'The shared side is inside now. Count the outside: 5 sides.' },
-    { c:'cutting one corner off a square leaves a square', a:'No. The big piece has 5 sides, so it is a pentagon.', ds:['Yes. It still has 4 corners.','No. It leaves a triangle.','No. It leaves a hexagon.'], why:'Cutting a corner turns 1 corner into 2 corners.' },
+    { c:'a square and a triangle put together like a house make a hexagon', a:'No. The new shape has 5 sides, so it is a pentagon.', ds:['Yes. The square has 4 sides and the triangle adds 2 more, so that makes 6.','No. It makes a heptagon.','No. It makes a square.'], why:'The shared side is inside now. Count the outside: 5 sides.' },
+    { c:'cutting one corner off a square leaves a square', a:'No. The big piece has 5 sides, so it is a pentagon.', ds:['Yes. It still has 4 corners, so the big piece is still a square.','No. It leaves a triangle.','No. It leaves a hexagon.'], why:'Cutting a corner turns 1 corner into 2 corners.' },
     { c:'2 squares side by side make a bigger square', a:'No. They make a rectangle.', ds:['Yes. Squares make squares.','No. They make a triangle.','No. They make a pentagon.'], why:'The new shape is twice as long as it is tall.' }
   ];
 
@@ -619,7 +653,7 @@
     { lv:[1,2,3], f(R, lvl){ const n = lvl === 1 ? R.int(4, 5) : lvl === 2 ? R.int(4, 6) : R.int(5, 8), p = reg(n, n === 4 ? Math.PI / 4 : 0), cuts = [];
       for (let k = 2; k <= n - 2; k++) cuts.push(ln(p[0], p[k]));
       return { q:`Lines are drawn from ONE corner of this ${n === 4 ? 'square' : NM[n]}. How many triangles are made?`, kind:'num', a:n - 2, model:pg({ pts:p, cuts }),
-        hint:'Count the triangles between the lines.', steps:[ `There are ${n - 3} line${n > 4 ? 's' : ''}, and ${n - 3} line${n > 4 ? 's make' : ' makes'} ${n - 2} pieces.`, `Each piece has 3 sides, so there are ${n - 2} triangles.`] }; } },
+        hint:'Count the triangles between the lines.', steps:[ `There ${n > 4 ? 'are' : 'is'} ${n - 3} line${n > 4 ? 's' : ''}, and ${n - 3} line${n > 4 ? 's make' : ' makes'} ${n - 2} pieces.`, `Each piece has 3 sides, so there are ${n - 2} triangles.`] }; } },
     // lines from one corner (words)
     { lv:[2,3], f(R, lvl){ const n = R.int(4, 8);
       return { q:`You draw lines from ONE corner of ${an(NM[n])} to every corner that is not next to it. How many triangles do you make?`, kind:'num', a:n - 2,
@@ -640,9 +674,10 @@
     { lv:[1,2,3], f(R, lvl){ const b = R.pick(PB.filter(x => x.lv <= lvl));
       return { q:b.q, kind:'num', a:b.a, model:pg({ pts:b.pts, cuts:b.cuts }), hint:'Count the pieces the dashed lines make.', steps:[ b.why, `Answer: ${b.a}.`] }; } },
     // pattern blocks: how many to make several
-    { lv:[1,2,3], f(R, lvl){ const [sm, bg, e] = R.pick(lvl === 1 ? EQ.slice(0, 3) : EQ), k = R.int(lvl === 1 ? 1 : 2, lvl === 1 ? 2 : 5), A = who(R);
-      if (lvl === 1 || R.chance(.5)) return { q:`It takes ${e} ${COLOR[sm]} ${sm} to make one ${COLOR[bg]} ${bg}. How many ${sm} does ${A} need to make ${k} ${k > 1 ? pls(bg) : bg}?`, kind:'num', a:e * k,
-        hint:`Each ${bg} needs ${e}. Add ${e} for each ${bg}.`, steps:[ `${k} ${k > 1 ? pls(bg) : bg} × ${e} ${sm} each.`, `${k} × ${e} = ${e * k}.`] };
+    // (k starts at 2: "how many to make 1 hexagon" repeats the number the question just gave)
+    { lv:[1,2,3], f(R, lvl){ const [sm, bg, e] = R.pick(lvl === 1 ? EQ.slice(0, 3) : EQ), k = R.int(2, lvl === 1 ? 3 : 5), A = who(R);
+      if (lvl === 1 || R.chance(.5)) return { q:`It takes ${e} ${COLOR[sm]} ${sm} to make one ${COLOR[bg]} ${bg}. How many ${sm} does ${A} need to make ${k} ${pls(bg)}?`, kind:'num', a:e * k,
+        hint:`Each ${bg} needs ${e}. Add ${e} for each ${bg}.`, steps:[ `${k} ${pls(bg)} × ${e} ${sm} each.`, `${k} × ${e} = ${e * k}.`] };
       return { q:`It takes ${e} ${COLOR[sm]} ${sm} to make one ${COLOR[bg]} ${bg}. ${A} has ${e * k} ${sm}. How many ${pls(bg)} can ${A} make?`, kind:'num', a:k,
         hint:`How many groups of ${e} are in ${e * k}?`, steps:[ `Each ${bg} uses ${e} ${sm}.`, `${e * k} ÷ ${e} = ${k}.`] }; } },
     // pattern blocks: how many of a block make a shape (words)
@@ -660,7 +695,7 @@
     // count pieces
     { lv:[1,2,3], f(R, lvl){ if (R.chance(.4)){ const k = R.int(2, lvl === 1 ? 4 : 6), cuts = []; for (let i = 1; i < k; i++){ const x = r1(10 + 180 * i / k); cuts.push([x, 45, x, 145]); }
         return { q:'This rectangle is cut along the dashed lines. How many pieces are made?', kind:'num', a:k, model:pg({ pts:RECT, cuts }),
-          hint:'Count the pieces, not the lines.', steps:[ `There are ${k - 1} cut${k > 2 ? 's' : ''}.`, `${k - 1} straight cut${k > 2 ? 's' : ''} across make ${k} pieces.`] }; }
+          hint:'Count the pieces, not the lines.', steps:[ `There ${k > 2 ? 'are' : 'is'} ${k - 1} cut${k > 2 ? 's' : ''}.`, `${k - 1} straight cut${k > 2 ? 's' : ''} across ${k > 2 ? 'make' : 'makes'} ${k} pieces.`] }; }
       const c = R.pick(PIECES.filter(x => x.lv <= lvl));
       return { q:'This shape is cut along the dashed lines. How many pieces are made?', kind:'num', a:c.a, model:pg({ pts:c.pts, cuts:c.cuts }),
         hint:'Touch each piece once as you count.', steps:[ `The pieces are ${c.a} ${c.what}.`, `Answer: ${c.a}.`] }; } },
@@ -684,11 +719,11 @@
       return { q:'How many triangles can you find in this picture? Count small ones and big ones.', kind:'num', a:it.a, model:pg(it.m),
         hint:'Count the small triangles first. Then look for bigger triangles made of more than one piece.', steps:[ it.why] }; } },
     // true or false
-    { lv:[1,2,3], f(R, lvl){ const [s, t, why] = R.pick(lvl === 1 ? CTF.slice(0, 10) : CTF), ans = t ? 'True' : 'False';
+    { lv:[1,2,3], f(R, lvl){ const [s, t, why] = tfPick(R, lvl === 1 ? CTF.slice(0, 10) : CTF), ans = t ? 'True' : 'False';
       return { q:`True or false? ${s}`, kind:'choice', a:ans, choices:TF, hint:'Picture it or draw it.', steps:[ why, `So it is ${ans.toLowerCase()}.`] }; } },
     // error analysis
     { lv:[1,2,3], f(R, lvl){ const it = R.pick(CERR), A = who(R);
-      return { q:`${A} says ${it.c}. Is ${sayYes(A)} right?`, kind:'choice', a:it.a, choices:choices(it.a, it.ds), hint:'Draw it on paper and check.', steps:[ it.why, `Answer: ${it.a}`] }; } },
+      return { q:`${A} says ${it.c}. Is ${heShe(A)} right?`, kind:'choice', a:it.a, choices:choices(it.a, it.ds), hint:'Draw it on paper and check.', steps:[ it.why, `Answer: ${it.a}`] }; } },
     // word problems without a drawing
     { lv:[1,2,3], f(R, lvl){ const A = who(R), it = R.pick([
         [`${A} puts 2 squares that are the same size side by side. What shape do they make?`, 'Rectangle', ['Triangle','Pentagon','Hexagon'], 'The new shape has 4 sides and 4 square corners, and it is longer than it is tall.'],
