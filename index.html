@@ -2014,7 +2014,7 @@ function finishStory(){
   questMark('story');
   logEvent(s.series ? 'chapter' : 'story', s.title, {id:s.id, right, total, mins: R.mins || 0});
   if (book === 'done') cheer('trophy', `Book champion, ${fname(p)}!`, `You finished ${((SERIES.find(x => x.id === s.series) || {}).title) || 'the whole book'}!`, 140);
-  else if (stars >= 3) cheer(Math.random() < .8 ? 'soccer' : 'swish', `What a read, ${fname(p)}!`, `${s.title}: ${right} of ${total} right.`, 80);
+  else if (stars >= 3) cheer('sport', `What a read, ${fname(p)}!`, `${s.title}: ${right} of ${total} right.`, 80);
   else confetti(80);
   go({name:'finish', stars, right, total, chest, coins:R.coins, book, next: view.nextChap});
 }
@@ -7953,7 +7953,7 @@ const MTIME = {last:0};
 function mathTick(){ const p = me(); if (!p) return; const now = Date.now(), m = mathState(p), t = today(), was = mathToday(p);
   if (MTIME.last){ const gap = Math.min(30000, now - MTIME.last) / 60000; m.min[t] = (m.min[t] || 0) + gap; }
   MTIME.last = now; save();
-  if (was < MATH_GOAL && mathToday(p) >= MATH_GOAL) cheer(Math.random() < .5 ? 'slide' : 'team', `What a finish, ${fname(p)}!`, breakOpen(p) ? '10 minutes of math done. Brain Break is open!' : '10 minutes of math done!', 60);
+  if (was < MATH_GOAL && mathToday(p) >= MATH_GOAL) cheer(['slide', 'team', 'homerun'][Math.floor(Math.random() * 3)], `What a finish, ${fname(p)}!`, breakOpen(p) ? '10 minutes of math done. Brain Break is open!' : '10 minutes of math done!', 60);
 }
 function breakNeed(p){
   const r = Math.max(0, Math.ceil(BREAK_ALOUD - readToday(p))), m = MATH_ON ? Math.max(0, Math.ceil(MATH_GOAL - mathToday(p))) : 0, out = [];
@@ -8641,7 +8641,7 @@ function mathFinish(v){
   if (!v.paid){ v.paid = true;   // once, however often the screen is drawn
     logEvent('math', v.title, {right:v.right, total:v.skills.length, mins: Math.round(mins * 10) / 10, skills:[...new Set(v.skills)]});
     if (v.questKey && v.questKey !== 'topic') questMark(v.questKey);
-    addCoins(5, 'math'); if (v.right === v.skills.length) cheer('swish', `Perfect, ${fname(p)}!`, `${v.title}: every problem right on the first try.`, 50); save(); }
+    addCoins(5, 'math'); if (v.right === v.skills.length) cheer(Math.random() < .5 ? 'gymnast' : 'swish', `Perfect, ${fname(p)}!`, `${v.title}: every problem right on the first try.`, 50); save(); }
   app.innerHTML = `${topbar(()=>go({name:'hub'}))}<div class="card" style="display:flex;flex-direction:column;gap:12px;align-items:center;text-align:center">
     <span class="big-emoji">${v.right === v.skills.length ? '🏆' : '⭐'}</span><h1>${v.right} of ${v.skills.length} on the first try</h1>
     <p>${v.right === v.skills.length ? 'Perfect!' : v.right >= v.skills.length * 0.7 ? 'Great work!' : 'Nice effort. Every mistake you fix makes your brain stronger.'}</p>
@@ -8685,7 +8685,7 @@ function myPlayerCard(p){
       <div><b>Team colors</b><div class="mprow">${Object.keys(Cheer.KITS).map(k => `<button class="pswatch kit ${(pl.kit || 'blue') === k ? 'on' : ''}" style="background:linear-gradient(135deg,${Cheer.KITS[k].kit} 55%,${Cheer.KITS[k].shorts} 55%)" aria-label="${Cheer.KITS[k].name}" data-a="${set('kit', k)}"></button>`).join('')}</div></div>
       <div><b>Number</b><div class="mprow"><button class="btn small ghost" aria-label="Lower number" data-a="${set('num', num > 1 ? num - 1 : 99)}">−</button><b class="mpnum">${num}</b><button class="btn small ghost" aria-label="Higher number" data-a="${set('num', num < 99 ? num + 1 : 1)}">+</button></div></div>
     </div></div>
-    <div><b>Watch one</b><div class="mprow">${[['goal', '⚽ Goal'], ['header', '🤾 Header'], ['bicycle', '🚲 Bicycle kick'], ['freekick', '🧱 Free kick'], ['slide', '🥳 Knee slide'], ['team', '🙌 Teamwork'], ['trophy', '🏆 Trophy'], ['swish', '🏀 Swish']].map(([k, t]) => `<button class="btn small" data-a="${A(() => Cheer.play(k, cheerOpts(p, {title: k === 'trophy' ? `Champion, ${fname(p)}!` : `GOAL, ${fname(p)}!`, sub: 'This is how it looks when you finish something big.', button: 'Done',
+    <div><b>Watch one</b><div class="mprow">${[['goal', '⚽ Goal'], ['header', '🤾 Header'], ['bicycle', '🚲 Bicycle kick'], ['freekick', '🧱 Free kick'], ['slide', '🥳 Knee slide'], ['team', '🙌 Teamwork'], ['trophy', '🏆 Trophy'], ['swish', '🏀 Swish'], ['homerun', '⚾ Home run'], ['gymnast', '🤸 Gymnastics']].map(([k, t]) => `<button class="btn small" data-a="${A(() => Cheer.play(k, cheerOpts(p, {title: `${({trophy: 'Champion', team: 'Teamwork', swish: 'Swish', homerun: 'Home run', gymnast: 'Perfect 10'})[k] || 'GOAL'}, ${fname(p)}!`, sub: 'This is how it looks when you finish something big.', button: 'Done',
       onClose: () => { if (view.name === 'mystats') render(); cheerFlush(); }})))}">${t}</button>`).join('')}</div></div>
     <label class="mpoff"><input type="checkbox" ${pl.quiet ? '' : 'checked'} data-a="${A(() => { p.player = Object.assign({}, p.player, {quiet: !(p.player || {}).quiet}); save(); render(); })}"> Sound</label>
     <label class="mpoff"><input type="checkbox" ${pl.off ? '' : 'checked'} data-a="${A(() => { p.player = Object.assign({}, p.player, {off: !(p.player || {}).off}); save(); render(); })}"> Show celebrations</label>

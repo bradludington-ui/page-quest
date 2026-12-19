@@ -27,7 +27,7 @@ describes how it is kept. Updated 8 Dec 2026.
 |---|---|
 | `index.html` | The whole app (about 8,600 lines): stories, questions, screens, the shop, the school calendar, spelling |
 | `sw.js` | The offline copy. `CACHE = 'page-quest-v90'`: **raise the number on every release** or iPads keep the old copy |
-| `cheer.js` | Celebrations (confetti, sounds); draws a Santa hat on avatars when `window.Cheer.xmas` is set |
+| `cheer.js` | Celebrations, played by `Cheer.play(kind)`: soccer (`goal`, `header`, `bicycle`, `freekick`, `slide`, `team`), `trophy`, basketball `swish`, baseball `homerun` and `gymnast`. `soccer` picks a scoring scene and `sport` picks a sport (soccer, basketball, baseball, gymnastics), never the same one twice running. Draws a Santa hat on avatars when `window.Cheer.xmas` is set, but not over a batting helmet or catcher's mask |
 | `math/*.js` | Math question banks, loaded on demand: `g3`, `g3geo`, `g3x`, `g3y`, `g3frac`, `g3xmas`; `g5`, `g5x`, `g5y`, `g5xmas` |
 | `games/*.js` | Break Zone games, one file each, loaded when opened |
 | `lib/jsQR.js` | QR code reading, loaded only when a QR scan is opened |

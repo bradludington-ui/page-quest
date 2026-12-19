@@ -65,6 +65,16 @@ const SFX = {
   head(c, t){ tone(c, t, .14, 'sine', 210, 70, .7, .003); nz(c, t, .05, 'bandpass', 1200, .8, .25, .002, .04); },
   clap(c, t){ nz(c, t, .12, 'bandpass', 1700, 1.1, .7, .002, .1); nz(c, t + .012, .1, 'highpass', 3000, .7, .3, .002, .08); },
   chime(c, t){ [1318.5, 1568, 2093].forEach((f, i) => tone(c, t + i * .07, .7, 'sine', f, f, .12, .005)); },
+  crack(c, t){ nz(c, t, .045, 'highpass', 2600, .8, .5, .001, .035); tone(c, t, .08, 'triangle', 1900, 950, .18, .001); tone(c, t, .14, 'sine', 330, 140, .4, .002);
+    nz(c, t + .01, .45, 'bandpass', 3400, 1.4, .05, .01, .4); },
+  // the ballpark organ: da da da DAH, da DAAAH
+  organ(c, t){ [[392, 0, .12], [523.3, .14, .12], [659.3, .28, .12], [784, .42, .26], [659.3, .74, .12], [784, .88, .75]].forEach(([f, k, d]) =>
+    [[1, .13], [2, .055], [3, .03]].forEach(([h, g]) => tone(c, t + k, d + .08, 'sine', f * h, f * h, g, .012, {vib: [6.5, f * h * .005]}))); },
+  mat(c, t){ tone(c, t, .16, 'sine', 150, 62, .3, .003); nz(c, t, .13, 'lowpass', 750, .6, .2, .003, .11); },
+  land(c, t){ tone(c, t, .3, 'sine', 120, 45, .4, .003); nz(c, t, .26, 'lowpass', 620, .6, .23, .003, .22); },
+  // many hands clapping, on a soft bed of noise
+  applause(c, t, dur){ const d = dur || 3.5; nz(c, t, d, 'bandpass', 2300, .35, .07, .3, 1.4);
+    for (let i = 0; i < 56; i++) nz(c, t + Math.pow(Math.random(), 1.3) * d * .85, .05, 'bandpass', 1100 + Math.random() * 2000, 1.3, .06 + Math.random() * .1, .002, .04); },
 };
 function playSfx(name, arg){ if (!SND.on) return; const c = actx(); if (!c || c.state !== 'running') return; try { SFX[name](c, c.currentTime + .01, arg); } catch (e) {} }
 
@@ -118,14 +128,17 @@ function run(phase, extra){ const sn = Math.sin(phase);
 function Kid(layer, look, dir, s, keeper){
   this.dir = dir || 1; this.s = s || 1; this.look = look; this.keeper = !!keeper;
   const L = look, ow = 2.4 * this.s, g = el('g', {}, layer); this.g = g;
-  const dS = shade(L.skin, -.16), dK = shade(L.kit, -.24), glove = '#c6ff3d';
+  const dS = shade(L.skin, -.16), dK = shade(L.kit, -.24), glove = '#c6ff3d', mitt = '#b06a2c';
+  // optional, for the other sports: pants (legs), bare feet (bare), a fielder's mitt on one hand (mitt 'F' or 'B'),
+  // a leotard (leo), a catcher's chest protector (chest), and a hat (hat 'cap', 'helmet' or 'mask', colour hatC)
+  const legC = L.legs || L.skin;
   this.shadow = el('ellipse', {fill:'rgba(10,20,10,.32)'}, g);
-  const mkArm = back => { const P = new Part(g, ow), sk = back ? dS : L.skin, kit = back ? dK : L.kit;
-    return {P, up: P.shape(sk), lo: P.shape(sk), sl: P.shape(kit), cuff: P.detail({fill:'none', stroke: back ? shade(L.trim, -.2) : L.trim, 'stroke-width': 2.4 * this.s, 'stroke-linecap':'round'}),
-      sh: P.detail({fill:'rgba(0,0,0,.12)'}), hand: P.shape(keeper ? (back ? shade(glove, -.2) : glove) : sk), knuck: P.detail({fill:'none', stroke: keeper ? '#6a8f00' : 'rgba(0,0,0,.18)', 'stroke-width': 1.4 * this.s})}; };
-  const mkLeg = back => { const P = new Part(g, ow), sk = back ? dS : L.skin, so = back ? shade(L.socks, -.22) : L.socks;
+  const mkArm = back => { const P = new Part(g, ow), sk = back ? dS : L.skin, kit = back ? dK : L.kit, mt = !keeper && L.mitt === (back ? 'B' : 'F');
+    return {P, mt, up: P.shape(sk), lo: P.shape(sk), sl: P.shape(kit), cuff: P.detail({fill:'none', stroke: back ? shade(L.trim, -.2) : L.trim, 'stroke-width': 2.4 * this.s, 'stroke-linecap':'round'}),
+      sh: P.detail({fill:'rgba(0,0,0,.12)'}), hand: P.shape(keeper ? (back ? shade(glove, -.2) : glove) : mt ? (back ? shade(mitt, -.2) : mitt) : sk), knuck: P.detail({fill:'none', stroke: keeper ? '#6a8f00' : mt ? '#5c3412' : 'rgba(0,0,0,.18)', 'stroke-width': 1.4 * this.s})}; };
+  const mkLeg = back => { const P = new Part(g, ow), sk = back ? shade(legC, -.16) : legC, so = L.bare ? (back ? dS : L.skin) : back ? shade(L.socks, -.22) : L.socks;
     return {P, th: P.shape(sk), sh: P.shape(sk), sock: P.shape(so), shorts: P.shape(back ? shade(L.shorts, -.2) : L.shorts),
-      boot: P.shape(back ? '#20223a' : '#272a45'), sole: P.shape(back ? shade(L.boot, -.25) : L.boot), stripe: P.detail({fill: back ? shade(L.boot, -.25) : L.boot}),
+      boot: P.shape(L.bare ? (back ? dS : L.skin) : back ? '#20223a' : '#272a45'), sole: P.shape(back ? shade(L.boot, -.25) : L.boot), stripe: P.detail({fill: back ? shade(L.boot, -.25) : L.boot}),
       band: P.detail({fill:'none', stroke: back ? shade(L.trim, -.25) : L.trim, 'stroke-width': 3 * this.s}), shade: P.detail({fill:'rgba(0,0,0,.13)'}), hl: P.detail({fill:'rgba(255,255,255,.18)'})}; };
   this.armB = mkArm(true); this.legB = mkLeg(true);
   // torso, drawn once in its own frame (hip at origin, up is -y, forward is +x) and turned as a whole
@@ -138,6 +151,10 @@ function Kid(layer, look, dir, s, keeper){
   T.detail({d:'M-17,-30 C-14,-28 -12,-12 -15,-2', fill:'none', stroke: L.trim, 'stroke-width':2.6, opacity:.85});
   T.detail({d:'M-4,-54 L3,-46 L10,-54', fill:'none', stroke: L.trim, 'stroke-width':3.4, 'stroke-linejoin':'round', 'stroke-linecap':'round'});
   T.detail({d:'M-16,-1 C-6,3 7,3 17,-1', fill:'none', stroke: L.trim, 'stroke-width':2.4, opacity:.9});
+  if (L.chest){ T.detail({d:'M-13,-49 C-4,-53 9,-53 17,-47 C19,-32 18,-16 15,-6 C6,-3 -5,-3 -14,-6 C-16,-20 -16,-36 -13,-49 Z', fill:'#2b2f45', stroke: OUT, 'stroke-width':1.6});
+    T.detail({d:'M-14,-36 C-4,-39 8,-39 18,-35 M-15,-22 C-5,-25 8,-25 18,-21', fill:'none', stroke:'#4a5070', 'stroke-width':2}); }
+  if (L.leo) [[-7, -41, 4.2], [8, -31, 3.4], [-9, -19, 2.8], [6, -11, 3.8], [12, -45, 2.6], [-2, -28, 2.2]].forEach(([x, y, r]) =>
+    T.detail({d:`M${x},${y - r}L${x + r * .28},${y - r * .28}L${x + r},${y}L${x + r * .28},${y + r * .28}L${x},${y + r}L${x - r * .28},${y + r * .28}L${x - r},${y}L${x - r * .28},${y - r * .28}Z`, fill:'#ffffff', opacity:.9}));
   this.num = el('text', {x: 2, y: -25, fill: L.trim, 'font-family':'"Baloo 2", "Futura", "Arial Black", sans-serif', 'font-weight':800, 'font-size': 19, 'text-anchor':'middle', 'dominant-baseline':'central', stroke: shade(L.kit, -.45), 'stroke-width':2.2, 'paint-order':'stroke', 'stroke-linejoin':'round'}, T.fi); this.num.textContent = L.num;
   this.legF = mkLeg(false);
   this.H = new Part(g, ow); this.drawHead();
@@ -164,8 +181,19 @@ Kid.prototype.drawHead = function(){
   else { P.shape(hc, hairs[L.style]); P.detail({d:'M-16,-22 C-8,-28 5,-28 15,-23', stroke: hl, 'stroke-width':2.8, fill:'none', 'stroke-linecap':'round'});
     P.detail({d:'M-22,-8 C-20,-16 -14,-20 -8,-22', stroke: hl, 'stroke-width':2, fill:'none', 'stroke-linecap':'round', opacity:.7}); }
   if (L.style === 'pony') P.shape(L.kit, circ(-17, -11, 4.6));
-  // Christmas season: every kid in a scene wears a Santa hat (the app turns this on from Dec 1 to Jan 2)
-  if (window.Cheer && window.Cheer.xmas){
+  // Christmas season: every kid in a scene wears a Santa hat (the app turns this on from Dec 1 to Jan 2), in place of a
+  // cap; a batting helmet or a catcher's mask stays on
+  const santa = !!(window.Cheer && window.Cheer.xmas) && L.hat !== 'helmet' && L.hat !== 'mask', hk = L.hatC || L.kit;
+  if (L.hat === 'cap' && !santa){ P.shape(hk, 'M-27,-3 C-29,-25 -12,-37 4,-37 C20,-37 29,-26 28,-10 C14,-14 -10,-13 -27,-3 Z');
+    P.shape(shade(hk, -.25), 'M16,-14 C28,-17 40,-15 46,-9 C39,-5 27,-6 15,-8 Z');
+    P.detail({d:'M-14,-29 C-6,-34 6,-34 14,-30', stroke:'rgba(255,255,255,.35)', 'stroke-width':2.6, fill:'none', 'stroke-linecap':'round'});
+    P.detail({d: circ(3, -37, 2.6), fill: shade(hk, -.3)}); }
+  if (L.hat === 'helmet'){ P.shape(hk, 'M-28,6 C-31,-24 -12,-37 4,-37 C21,-37 30,-25 29,-10 L18,-11 C10,-11 6,-8 4,-2 C3,6 3,12 -2,17 C-9,21 -20,18 -25,13 C-27,11 -28,9 -28,6 Z');
+    P.shape(shade(hk, -.25), 'M17,-14 C28,-16 37,-13 41,-8 C34,-5 25,-6 16,-8 Z');
+    P.detail({d:'M-16,-27 C-8,-33 6,-34 15,-29', stroke:'rgba(255,255,255,.5)', 'stroke-width':3.4, fill:'none', 'stroke-linecap':'round'});
+    P.detail({d: circ(-12, 6, 3.2), fill: shade(hk, -.4)}); }
+  if (L.hat === 'mask') P.shape(hk, 'M-27,4 C-30,-24 -12,-37 4,-37 C21,-37 30,-26 29,-13 C20,-15 12,-14 7,-11 C2,-6 0,2 -3,9 C-12,13 -22,11 -27,4 Z');
+  if (santa){
     P.detail({d:'M-25,-14 C-24,-40 -4,-52 14,-44 C22,-40 24,-30 22,-22 C8,-30 -10,-28 -25,-14 Z', fill:'#d42a35', stroke: OUT, 'stroke-width':1.6, 'stroke-linejoin':'round'});
     P.detail({d:'M-6,-44 C-16,-50 -30,-48 -36,-36', stroke:'#d42a35', 'stroke-width':9, fill:'none', 'stroke-linecap':'round'});
     P.detail({d:'M-6,-44 C-16,-50 -30,-48 -36,-36', stroke: OUT, 'stroke-width':1.2, fill:'none', opacity:.35});
@@ -186,6 +214,9 @@ Kid.prototype.drawHead = function(){
   el('path', {d:'M10,8 C11,22 24,22 25,7 C20,10 15,10 10,8 Z', fill:'#5b1717', stroke: OUT, 'stroke-width':1.6, 'stroke-linejoin':'round'}, this.mShout);
   el('path', {d:'M11.5,9 C16,10.6 20,10.4 24,8.4 L23.6,11 C19,12.4 15,12.4 11.8,11 Z', fill:'#fff'}, this.mShout);
   el('path', {d:'M13.5,18 C16,15 21,15 23,17.5 C20,20 16,20 13.5,18 Z', fill:'#ef6f72'}, this.mShout);
+  if (L.hat === 'mask'){ const m = el('g', {fill:'none', stroke:'#3a3f58', 'stroke-linecap':'round', 'stroke-linejoin':'round'}, P.fi);    // the cage, over the face
+    el('path', {d:'M8,-17 C22,-19 33,-11 34,2 C34,14 27,23 13,24 C9,24 6,20 6,14', 'stroke-width':3.6}, m);
+    el('path', {d:'M9,-8 L34,-6 M8,3 L34,4 M9,13 L31,15 M21,-17 L23,23', 'stroke-width':2.2}, m); }
 };
 Kid.prototype.set = function(P){
   const d = this.dir, s = this.s, R = Math.PI / 180;
@@ -193,26 +224,31 @@ Kid.prototype.set = function(P){
   const add = (p, q) => [p[0] + q[0], p[1] + q[1]];
   const part = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
   const hip = [P.x, P.y], sh = add(hip, v(P.tor, 44)), neck = add(hip, v(P.tor, 50));
-  const arm = (A, aU, eL) => { const e1 = add(sh, v(aU, 23)), wr = add(e1, v(aU + eL, 21)), hr = (this.keeper ? 9.5 : 6.6) * s;
+  // P.arm stretches the arms (the gymnast's, while they are up or on the floor): a straight arm is no longer than the head
+  // is tall, so a handstand at the true length stood on its head and an arm raised behind the head vanished
+  const aL = P.arm || 1;
+  const arm = (A, aU, eL) => { const e1 = add(sh, v(aU, 23 * aL)), wr = add(e1, v(aU + eL, 21 * aL)), hr = (this.keeper || A.mt ? 9.5 : 6.6) * s;
     A.up.set(capsule(sh, e1, 6.4 * s, 5.8 * s)); A.lo.set(capsule(e1, wr, 5.8 * s, 5 * s)); const sm = part(sh, e1, .52); A.sl.set(capsule(sh, sm, 9 * s, 7.6 * s));
     const n = v(aU + 90, 1); A.cuff.setAttribute('d', `M${f2([sm[0] + n[0] * 7 * s, sm[1] + n[1] * 7 * s])}L${f2([sm[0] - n[0] * 7 * s, sm[1] - n[1] * 7 * s])}`);
     A.sh.setAttribute('d', capsule(add(e1, v(aU + eL - 90, 2.4)), add(wr, v(aU + eL - 90, 2)), 2.8 * s, 2.4 * s));
     const hc = add(wr, v(aU + eL, 3)); A.hand.set(circ(hc[0], hc[1], hr)); const k = v(aU + eL + 90, hr * .55 / s), q = v(aU + eL, 3);
     A.knuck.setAttribute('d', `M${f2(add(hc, k))}q${q[0].toFixed(1)},${q[1].toFixed(1)} ${(-2 * k[0]).toFixed(1)},${(-2 * k[1]).toFixed(1)}`); return hc; };
   this.handB = arm(this.armB, P.aB, P.eB); this.handF = arm(this.armF, P.aF, P.eF);
-  // an arm thrown straight up goes behind the head, so it never covers the face
-  const behind = P.aF > 150 && P.aF < 215; if (behind !== this.behind){ this.behind = behind; this.g.insertBefore(this.armF.P.g, behind ? this.H.g : null); }
+  // an arm thrown straight up goes behind the head, so it never covers the face; a pose can say so itself (P.behind),
+  // as the gymnast's does: upside down, "up" is measured from the trunk, not the screen
+  const behind = P.behind != null ? !!P.behind : P.aF > 150 && P.aF < 215; if (behind !== this.behind){ this.behind = behind; this.g.insertBefore(this.armF.P.g, behind ? this.H.g : null); }
   const leg = (Lg, aT, kn, fx) => {
     const h0 = add(hip, v(P.tor, 3)), knee = add(h0, v(aT, 31)), ank = add(knee, v(aT + kn, 31));
     Lg.th.set(capsule(h0, knee, 8.4 * s, 7 * s)); Lg.sh.set(capsule(knee, ank, 7 * s, 5.4 * s));
-    Lg.shorts.set(capsule(h0, part(h0, knee, .52), 11.5 * s, 10.2 * s));
+    const bare = this.look.bare; if (!this.look.leo) Lg.shorts.set(capsule(h0, part(h0, knee, .52), 11.5 * s, 10.2 * s));
     const s0 = part(knee, ank, .3); Lg.sock.set(capsule(s0, ank, 7.2 * s, 5.8 * s));
     const nn = v(aT + kn + 90, 1), b1 = part(knee, ank, .36), b2 = part(knee, ank, .48);
-    Lg.band.setAttribute('d', `M${f2([b1[0] + nn[0] * 6.8 * s, b1[1] + nn[1] * 6.8 * s])}L${f2([b1[0] - nn[0] * 6.8 * s, b1[1] - nn[1] * 6.8 * s])}M${f2([b2[0] + nn[0] * 6.6 * s, b2[1] + nn[1] * 6.6 * s])}L${f2([b2[0] - nn[0] * 6.6 * s, b2[1] - nn[1] * 6.6 * s])}`);
+    if (!bare) Lg.band.setAttribute('d', `M${f2([b1[0] + nn[0] * 6.8 * s, b1[1] + nn[1] * 6.8 * s])}L${f2([b1[0] - nn[0] * 6.8 * s, b1[1] - nn[1] * 6.8 * s])}M${f2([b2[0] + nn[0] * 6.6 * s, b2[1] + nn[1] * 6.6 * s])}L${f2([b2[0] - nn[0] * 6.6 * s, b2[1] - nn[1] * 6.6 * s])}`);
     Lg.shade.setAttribute('d', capsule(add(knee, v(aT + kn - 90, 2.6)), add(s0, v(aT + kn - 90, 2.4)), 3 * s, 2.8 * s));
     Lg.hl.setAttribute('d', capsule(add(h0, v(aT + 90, 3.6)), add(knee, v(aT + 90, 3)), 2.4 * s, 2 * s));
     const fa = aT + kn + 90 + (fx || 0);
     const tfm = `translate(${ank[0].toFixed(1)} ${ank[1].toFixed(1)}) rotate(${(d > 0 ? -(fa - 90) : (fa - 90)).toFixed(1)}) scale(${d * s} ${s})`;
+    if (bare){ Lg.boot.set('M-6,3 L-7,-4 C-6,-8 0,-8 3,-5 C9,-4 16,-3 18,0 C19,3 17,4.5 14,4.5 Z').tf(tfm); return {knee, ank}; }
     Lg.boot.set('M-8,4 L-9,-5 C-8,-10 1,-10 5,-6 C11,-5 19,-4 22,0 C23,3 21,5 18,5 Z').tf(tfm);
     Lg.sole.set('M-9,3.6 L21,3.6 C21,6 19,7 17,7 L-7,7 C-9,7 -9,5 -9,3.6 Z').tf(tfm);
     Lg.stripe.setAttribute('d', 'M-3,-5 L6,0 L4,2 L-4,-2 Z'); Lg.stripe.setAttribute('transform', tfm);
@@ -251,6 +287,9 @@ function defs(svg){
   <linearGradient id="chWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0bd78"/><stop offset="1" stop-color="#b9702f"/></linearGradient>
   <linearGradient id="chArena" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0e0a2b"/><stop offset="1" stop-color="#2d2166"/></linearGradient>
   <linearGradient id="chBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff8d6" stop-opacity=".55"/><stop offset="1" stop-color="#fff8d6" stop-opacity="0"/></linearGradient>
+  <linearGradient id="chBat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8dfb2"/><stop offset=".55" stop-color="#dca35e"/><stop offset="1" stop-color="#a86a2e"/></linearGradient>
+  <linearGradient id="chDirt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a52"/><stop offset="1" stop-color="#a5662f"/></linearGradient>
+  <linearGradient id="chMat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a6fe2"/><stop offset="1" stop-color="#2048b6"/></linearGradient>
   <pattern id="chTex" width="14" height="10" patternUnits="userSpaceOnUse"><path d="M2,9 l1,-4 M7,8 l-1,-4 M11,9 l1,-3" stroke="#1a5e2a" stroke-width="1" opacity=".35"/><path d="M4,4 l1,-3 M10,3 l-1,-2" stroke="#7fd08a" stroke-width="1" opacity=".25"/></pattern>`;
 }
 const CROWD = ['#ff5d5d', '#ffd23f', '#2f6bff', '#ffffff', '#13a35c', '#ff8a3d', '#b07cff', '#5cc2f2', '#ff7eb6', '#e8312a'];
@@ -335,7 +374,7 @@ function stadium(world){
   el('ellipse', {cx: 400, cy: 430, rx: 520, ry: 120, fill:'url(#chPool)'}, world);
   return {up, lo, boardTxt, all: up.concat(lo)};
 }
-function boardsGoal(S, t, on){ if (!on) return; const k = Math.floor(t * 4) % 2; S.boardTxt.forEach((tx, i) => { const w = (i + k) % 2 ? 'GOAL!' : '★ ★ ★'; if (tx.textContent !== w) tx.textContent = w; }); }
+function boardsGoal(S, t, on, word){ if (!on) return; const k = Math.floor(t * 4) % 2; S.boardTxt.forEach((tx, i) => { const w = (i + k) % 2 ? word || 'GOAL!' : '★ ★ ★'; if (tx.textContent !== w) tx.textContent = w; }); }
 
 function SoccerBall(layer, r){
   const g = el('g', {}, layer), inner = el('g', {}, g);
@@ -376,8 +415,8 @@ Burst.prototype.at = function(x, y, k){ if (k <= 0 || k >= 1){ this.g.setAttribu
 let CLOCK = 0, PER = 60;
 const frames = o => { const f = o.lt == null ? 1 : clamp((CLOCK - o.lt) * PER, 0, 4); o.lt = CLOCK; return f; };
 // puffs of dust and grass
-function Puffs(layer, col){ this.ps = []; this.layer = layer; this.col = col || '#d9f2c8'; }
-Puffs.prototype.emit = function(x, y, n, spread){ for (let i = 0; i < n; i++){ const e = el('circle', {fill: i % 3 ? this.col : '#7ccf7f', opacity: 0}, this.layer);
+function Puffs(layer, col, col2){ this.ps = []; this.layer = layer; this.col = col || '#d9f2c8'; this.col2 = col2 || '#7ccf7f'; }
+Puffs.prototype.emit = function(x, y, n, spread){ for (let i = 0; i < n; i++){ const e = el('circle', {fill: i % 3 ? this.col : this.col2, opacity: 0}, this.layer);
   this.ps.push({e, x, y, vx: rnd(-1, 1) * (spread || 3), vy: rnd(-3.5, -1), r: rnd(2.5, 6), life: 0, max: rnd(22, 40)}); } };
 Puffs.prototype.step = function(){ const f = frames(this); this.ps = this.ps.filter(p => { p.life += f; p.x += p.vx * f; p.y += p.vy * f; p.vy += .18 * f; p.vx *= Math.pow(.96, f); const k = p.life / p.max;
   if (k >= 1){ p.e.remove(); return false; } p.e.setAttribute('cx', p.x.toFixed(1)); p.e.setAttribute('cy', p.y.toFixed(1)); p.e.setAttribute('r', (p.r * (1 + k)).toFixed(1)); p.e.setAttribute('opacity', ((1 - k) * .8).toFixed(2)); return true; }); };
@@ -628,7 +667,7 @@ function sceneSwish(world, ui, look){
   el('ellipse', {cx:-5, cy:-7, rx:4.5, ry:2.6, fill:'#fff', opacity:.55, transform:'rotate(-30 -5 -7)'}, bb);
   el('path', {d:`M${hx - 32},${hy} A32,8 0 0 0 ${hx + 32},${hy}`, fill:'none', stroke: OUT, 'stroke-width':7, 'stroke-linecap':'round'}, world);
   el('path', {d:`M${hx - 32},${hy} A32,8 0 0 0 ${hx + 32},${hy}`, fill:'none', stroke:'#ff6a26', 'stroke-width':4.4, 'stroke-linecap':'round'}, world);
-  const kid = new Kid(el('g', {}, world), look, 1, 1.14), puffs = new Puffs(el('g', {}, world), '#f7d9b0');
+  const kid = new Kid(el('g', {}, world), look, 1, 1.14), puffs = new Puffs(el('g', {}, world), '#f7d9b0', '#e3b57e');
   const rays = new Rays(ui, W / 2, 110), banner = new Banner(ui, 'SWISH!', 112, 112), conf = new Confetti(ui, 80);
   const flash = el('rect', {x:0, y:0, width:W, height:H, fill:'#fff', opacity:0}, ui);
   const gy = 472, sx0 = 250, tr0 = .8, ta = 1.95;
@@ -909,10 +948,307 @@ function sceneTeam(world, ui, look){
   }};
 }
 
-const SCENES = {goal: sceneGoal, header: sceneHeader, bicycle: sceneBicycle, freekick: sceneFreeKick, team: sceneTeam, slide: sceneSlide, trophy: sceneTrophy, swish: sceneSwish};
-// 'soccer' picks one of the scoring scenes, never the same one twice in a row
+// ================================================================ pieces the baseball and gymnastics scenes share
+const FONT = '"Baloo 2", "Futura", "Arial Black", sans-serif', PANTS = '#eef0f5';
+// A whole body turned by a degrees, for flips: every limb turns with the trunk, so the shape holds as it spins.
+// Angles count the way the figure faces: for a figure facing right a positive turn is anticlockwise on the screen.
+const wrap = a => ((a % 360) + 360) % 360;
+const rot = (P, a) => Object.assign({}, P, {tor: wrap(P.tor + a), aF: wrap(P.aF + a), aB: wrap(P.aB + a), lF: wrap(P.lF + a), lB: wrap(P.lB + a)});
+// The arm angles that put a hand on a point: the upper arm, then the bend at the elbow (bend 1 forward, -1 back).
+function reach(kid, P, x, y, bend){ const d = kid.dir, s = kid.s, R = Math.PI / 180, b = bend || 1, L1 = 23 * s, L2 = 24 * s;
+  const vx = x - (P.x + d * Math.sin(P.tor * R) * 44 * s), vy = y - (P.y + Math.cos(P.tor * R) * 44 * s), D = clamp(Math.hypot(vx, vy), Math.abs(L1 - L2) + .5, L1 + L2 - .2);
+  const aT = Math.atan2(vx * d, vy) / R, al = Math.acos(clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1)) / R, ga = Math.acos(clamp((L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2), -1, 1)) / R;
+  return [aT - b * al, b * (180 - ga)]; }
+// A wooden bat gripped at the knob. It swings in three dimensions and is drawn as it looks from the side: dx, dy is its
+// direction on the screen, length 1 seen side-on and shorter as it turns toward the camera; dz (toward the camera) fattens
+// the barrel a little, as a near thing looks bigger.
+function Bat(layer, s){ this.s = s; this.len = 74 * s; this.g = el('g', {}, layer); const P = new Part(this.g, 2.2 * s);
+  this.wood = P.shape('url(#chBat)'); this.knob = P.shape('#a8642e');
+  this.grain = P.detail({fill:'none', stroke:'rgba(255,255,255,.55)', 'stroke-width': 1.8 * s, 'stroke-linecap':'round'}); }
+Bat.prototype.at = function(x, y, dx, dy, dz){ const L = this.len, s = this.s, n = Math.hypot(dx, dy), m = [x + dx * L * .42, y + dy * L * .42], e = [x + dx * L, y + dy * L], z = 1 + .4 * (dz || 0);
+  this.wood.set(capsule([x, y], m, 2.5 * s, 2.9 * s) + capsule(m, e, 3 * s, 5.3 * s * z));
+  this.knob.set(circ(x - dx * 2 * s, y - dy * 2 * s, 3.6 * s));
+  const u = n > .05 ? [dy / n, -dx / n] : [0, 0];
+  this.grain.setAttribute('d', n > .25 ? `M${f2([m[0] + dx * L * .16 + u[0] * 2 * s, m[1] + dy * L * .16 + u[1] * 2 * s])}L${f2([e[0] - dx * 7 * s + u[0] * 2.6 * s, e[1] - dy * 7 * s + u[1] * 2.6 * s])}` : 'M0,0'); };
+function Baseball(layer, r){ const g = el('g', {}, layer); this.g = g;
+  el('circle', {r: r + 1.2, fill: OUT}, g); el('circle', {r, fill:'url(#chBall)'}, g); this.spin = el('g', {}, g);
+  el('path', {d:`M${-r * .5},${-r * .86} C${-r * .12},${-r * .35} ${-r * .12},${r * .35} ${-r * .5},${r * .86} M${r * .5},${-r * .86} C${r * .12},${-r * .35} ${r * .12},${r * .35} ${r * .5},${r * .86}`, stroke:'#d6352b', 'stroke-width': 1.4, fill:'none', 'stroke-dasharray':'1.3 1.2'}, this.spin);
+  el('ellipse', {cx: -r * .35, cy: -r * .4, rx: r * .3, ry: r * .17, fill:'#fff', opacity:.85, transform:`rotate(-32 ${(-r * .35).toFixed(1)} ${(-r * .4).toFixed(1)})`}, g); }
+Baseball.prototype.at = function(x, y, rot, sc, op){ this.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(sc || 1).toFixed(3)})`);
+  this.spin.setAttribute('transform', `rotate(${(rot || 0).toFixed(0)})`); this.g.setAttribute('opacity', op == null ? 1 : op); };
+
+// ================================================================ scene: the home run
+// A ballpark at night: the pitch, the swing in slow motion and the crack of the bat, the ball flying out into the upper
+// deck, fireworks, the bat flip and the trot. The batter wears the child's team colors and number.
+function ballpark(world){
+  el('rect', {x: -M, y: -M, width: W + 2 * M, height: H + 2 * M, fill:'url(#chSky)'}, world);
+  for (let i = 0; i < 46; i++) el('circle', {cx: rnd(-M, W + M), cy: rnd(-M, 70), r: rnd(.5, 1.5), fill:'#fff', opacity: rnd(.3, .85)}, world);
+  const fw = el('g', {}, world);              // fireworks burst behind the light towers and the stands
+  [60, 400, 740].forEach(x => { el('rect', {x: x - 3, y: -30, width: 6, height: 104, fill:'#26305c'}, world);
+    el('circle', {cx: x, cy: -22, r: 76, fill:'url(#chGlow)', opacity:.5}, world);
+    el('rect', {x: x - 42, y: -48, width: 84, height: 36, rx: 3, fill:'#0d1330', stroke:'#2a3870', 'stroke-width':2}, world);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) el('circle', {cx: x - 33 + i * 9.4, cy: -39 + j * 10, r: 3.4, fill:'#fffbe6'}, world); });
+  el('path', {d:`M${-M},70 L${W + M},70 L${W + M},184 L${-M},184 Z`, fill:'url(#chStand)'}, world);
+  const up = crowd(world, 88, 5, 18, 3.8, '#18235a', 60);
+  // the ribbon board along the front of the upper deck
+  const boardTxt = [], words = ['PAGE QUEST PARK', 'READ • PLAY • WIN', 'GO TEAM!', 'PAGE QUEST PARK', 'BRAIN POWER', 'READ MORE'], bw = (W + 2 * M) / words.length;
+  el('rect', {x: -M, y: 182, width: W + 2 * M, height: 24, fill:'#05081a'}, world);
+  words.forEach((w, i) => { el('rect', {x: -M + i * bw + 2, y: 184, width: bw - 4, height: 20, rx: 2, fill: i % 2 ? '#1f5bff' : '#ff3b30', opacity:.92}, world);
+    const tx = el('text', {x: -M + i * bw + bw / 2, y: 199, fill:'#fff', 'font-family': FONT, 'font-weight':800, 'font-size': 14, 'text-anchor':'middle', 'letter-spacing':1.5}, world); tx.textContent = w; boardTxt.push(tx); });
+  el('rect', {x: -M, y: 206, width: W + 2 * M, height: 58, fill:'#1a2660'}, world);
+  const lo = crowd(world, 220, 2, 22, 5.2, '#1f2d6c', 70);
+  el('rect', {x: -M, y: 70, width: W + 2 * M, height: 194, fill:'url(#chHaze)'}, world);
+  // the outfield wall, padded green with a yellow line along the top and its distances
+  el('rect', {x: -M, y: 262, width: W + 2 * M, height: 46, fill:'#17603a'}, world);
+  for (let x = -M; x < W + M; x += 64) el('rect', {x, y: 268, width: 2.5, height: 40, fill:'#0f4a2b'}, world);
+  el('rect', {x: -M, y: 262, width: W + 2 * M, height: 6, fill:'#ffd23f'}, world);
+  [['330', 20], ['375', 230], ['400', 400], ['375', 570], ['330', 780]].forEach(([n, x]) => { const t = el('text', {x, y: 297, fill:'#ffffff', 'font-family': FONT, 'font-weight':800, 'font-size':22, 'text-anchor':'middle', opacity:.9}, world); t.textContent = n; });
+  el('rect', {x: -M, y: 308, width: W + 2 * M, height: 12, fill:'#9c6534'}, world);      // the warning track
+  el('rect', {x: -M, y: 320, width: W + 2 * M, height: H - 320 + M, fill:'url(#chGrass)'}, world);
+  for (let i = -10; i < 16; i += 2){ const x0 = i * 64, x1 = (i + 1) * 64, sk = 1.9;
+    el('path', {d:`M${x0},320 L${x1},320 L${400 + (x1 - 400) * sk},${H + M} L${400 + (x0 - 400) * sk},${H + M} Z`, fill:'#ffffff', opacity:.055}, world); }
+  el('rect', {x: -M, y: 320, width: W + 2 * M, height: H - 320 + M, fill:'url(#chTex)'}, world);
+  el('rect', {x: -M, y: 320, width: W + 2 * M, height: 8, fill:'rgba(0,0,0,.2)'}, world);
+  // the pitcher's mound
+  el('ellipse', {cx: 600, cy: 416, rx: 160, ry: 30, fill:'#a35f31'}, world);
+  el('ellipse', {cx: 600, cy: 410, rx: 110, ry: 17, fill:'url(#chDirt)'}, world);
+  el('rect', {x: 588, y: 405, width: 30, height: 5, rx: 2, fill:'#ffffff'}, world);
+  return {up, lo, all: up.concat(lo), boardTxt, fw};
+}
+function sceneHomeRun(world, ui, look){
+  const S = ballpark(world), flashes = new Flashes(world, 26, 90, 250), R = Math.PI / 180;
+  const sg = 476, s = 1.14, bx = 246, pg = 406, tr = .95, tc = 1.35, tf = 3.2, tt = 3.5, tj = 4.45, tl = 2.45;
+  const fws = [[140, 20, '#ff5d5d'], [660, 0, '#ffd23f'], [400, -10, '#5cc2f2'], [250, 50, '#b07cff'], [560, 40, '#3ee07a'], [720, 30, '#ff7eb6'], [90, 0, '#ffd23f'], [470, 30, '#ffffff']]
+    .map((f, i) => ({fw: new Firework(S.fw, f[0], f[1], f[2]), t: tl + .05 + i * .42}));
+  // the other team: white if the child plays in red or orange, red otherwise
+  const oK = look.kit === '#d6352b' || look.kit === '#f2851b' ? {kit:'#f4f4f6', trim:'#1b1b2a', socks:'#1b1b2a', cap:'#1b1b2a'} : {kit:'#d6352b', trim:'#ffffff', socks:'#d6352b', cap:'#d6352b'};
+  const them = o => Object.assign({kit: oK.kit, trim: oK.trim, socks: oK.socks, shorts:'#cdd2dd', legs:'#cdd2dd', boot:'#ffffff', skin: pick(SKINS), hair: pick(HAIRS), style: pick(STYLES)}, o);
+  const pitcher = new Kid(el('g', {}, world), them({num: String(pick([18, 21, 34, 45])), hat:'cap', hatC: oK.cap, mitt:'B'}), -1, .82);
+  // the dirt round home plate, the batter's boxes and the plate
+  el('path', {d:`M${-M},452 C80,432 380,430 560,452 C680,466 760,486 ${W + M},500 L${W + M},${H + M} L${-M},${H + M} Z`, fill:'url(#chDirt)'}, world);
+  el('path', {d:`M316,482 L${W + M},452`, stroke:'#ffffff', 'stroke-width':4, opacity:.85}, world);
+  el('path', {d:'M190,458 L276,458 L284,496 L180,496 Z M328,458 L414,458 L424,496 L320,496 Z', fill:'none', stroke:'#ffffff', 'stroke-width':3, opacity:.75}, world);
+  new Part(el('g', {}, world), 1.6).shape('#ffffff', 'M282,474 L318,474 L324,480 L300,488 L276,480 Z');
+  const looseL = el('g', {}, world);          // the bat, once it is thrown
+  const cg = sg - 7, ug = sg - 12, cS = 1, uS = 1.06;    // the catcher and the umpire stand a step further off than the batter
+  const ump = new Kid(el('g', {}, world), {kit:'#1f2a4d', trim:'#3f4d80', shorts:'#5d6478', legs:'#5d6478', socks:'#15171f', boot:'#15171f', skin: pick(SKINS), hair: pick(HAIRS), style:'short', num:'', hat:'mask', hatC:'#15171f'}, 1, uS);
+  const catcher = new Kid(el('g', {}, world), them({num:'', hat:'mask', hatC:'#2b2f45', mitt:'F', chest: true}), 1, cS);
+  const puffs = new Puffs(el('g', {}, world), '#d9a066', '#b87a45'), swoosh = new Trail(el('g', {}, world), '#ffffff', 9);
+  const kid = new Kid(el('g', {}, world), Object.assign({}, look, {shorts: PANTS, legs: PANTS, hat:'helmet'}), 1, s), bat = new Bat(kid.g, s);
+  const ballL = el('g', {}, world), trail = new Trail(ballL, '#ffffff', 6), bsh = el('ellipse', {fill:'rgba(0,0,0,.25)'}, ballL), ball = new Baseball(ballL, 7.5);
+  const burst = new Burst(el('g', {}, world)), plop = new Burst(el('g', {}, world), '#ffffff');
+  const rays = new Rays(ui, W / 2, 118), banner = new Banner(ui, 'HOME RUN!', 116, 92), conf = new Confetti(ui, 90);
+  const flash = el('rect', {x:0, y:0, width:W, height:H, fill:'#fff', opacity:0}, ui);
+  // the batter: the body at each moment of the swing, the hands (the knob of the bat) from the hip in the batter's own
+  // size, and the bat's turn round the body (az: 180 back, 90 at the camera, 0 at the pitcher) and its tilt (el, up)
+  const KP = {
+    stance: pose({x: bx, y: sg - 64 * s, tor:174, head:-2, lF:24, kF:-30, lB:-22, kB:-26, face:0, ground: sg}),
+    load: pose({x: bx - 4, y: sg - 62 * s, tor:170, head:-4, lF:42, kF:-76, lB:-18, kB:-34, face:0, ground: sg}),
+    hit: pose({x: bx + 10, y: sg - 66 * s, tor:188, head:-16, lF:30, kF:-4, lB:-10, kB:-48, fB:36, face:0, ground: sg}),
+    fin: pose({x: bx + 12, y: sg - 70 * s, tor:182, head:10, lF:22, kF:-6, lB:4, kB:-60, fB:52, face:1, ground: sg})};
+  const HS = {stance: [-9, -56], load: [-15, -52], hit: [26, -30], fin: [14, -66]};
+  // The camera looks down a little (tilt), so a bat turned toward it sits lower on the screen: seen that way the swing is
+  // one loop, behind the head, down round the front, through the ball and up over the shoulder. Seen dead level the bat
+  // pointed straight at the camera halfway through and vanished.
+  const tS = Math.sin(20 * R), tC = Math.cos(20 * R);
+  const swing = t => { let P, h, az, elv;
+    if (t < tr){ const w = Math.sin(t * 5.2); P = Object.assign({}, KP.stance, {y: KP.stance.y + Math.abs(Math.sin(t * 2.6)) * 1.5}); h = HS.stance; az = 180 + w * 9; elv = 62 + w * 5; }
+    else if (t < 1.2){ const k = easeIO(seg(t, tr, 1.2)); P = mixPose(KP.stance, KP.load, k); h = [lerp(HS.stance[0], HS.load[0], k), lerp(HS.stance[1], HS.load[1], k)]; az = lerp(180, 190, k); elv = lerp(62, 48, k); }
+    else if (t < tc){ const k = Math.pow(seg(t, 1.2, tc), 1.6); P = mixPose(KP.load, KP.hit, k); h = bez2(HS.load, [-6, -26], HS.hit, k); az = lerp(190, 20, k); elv = lerp(48, -6, 1 - Math.pow(1 - k, 2.5)); }
+    else { const k = easeO(seg(t, tc, 1.62)); P = mixPose(KP.hit, KP.fin, k); h = bez2(HS.hit, [44, -44], HS.fin, k); az = lerp(20, -170, k); elv = lerp(-6, 36, k); }
+    const H = [P.x + h[0] * s, P.y + h[1] * s], ce = Math.cos(elv * R), D = [Math.cos(az * R) * ce, -Math.sin(elv * R), Math.sin(az * R) * ce], V = [D[0], D[1] * tC + D[2] * tS];
+    [P.aB, P.eB] = reach(kid, P, H[0] + V[0] * 5 * s, H[1] + V[1] * 5 * s, -1); [P.aF, P.eF] = reach(kid, P, H[0] + V[0] * 13 * s, H[1] + V[1] * 13 * s, 1);
+    return {P, H, D, V}; };
+  const C0 = swing(tc), contact = [C0.H[0] + C0.V[0] * bat.len * .8, C0.H[1] + C0.V[1] * bat.len * .8];
+  // the bat flip: let go at tf, end over end, then it lands on the dirt and settles flat
+  const F0 = swing(tf), fa0 = Math.atan2(F0.V[1], F0.V[0]) / R, fx0 = F0.H[0] + F0.V[0] * bat.len * .55, fy0 = F0.H[1] + F0.V[1] * bat.len * .55;
+  const fv = [-95, -340], fg = 980, fyE = sg + 2, fk = (-fv[1] + Math.sqrt(fv[1] * fv[1] + 2 * fg * (fyE - fy0))) / fg, faE = fa0 - 720 * fk, faR = Math.round(faE / 180) * 180;
+  const flipAt = t => { const k = t - tf;
+    if (k < fk) return [fx0 + fv[0] * k, fy0 + fv[1] * k + .5 * fg * k * k, fa0 - 720 * k];
+    const k2 = k - fk; return [fx0 + fv[0] * fk - 26 * (1 - Math.exp(-k2 * 6)), fyE - Math.max(0, Math.sin(k2 * 13)) * 11 * Math.exp(-k2 * 7), faR + (faE - faR) * Math.exp(-k2 * 12)]; };
+  const watch = pose({x: bx + 12, y: sg - 72 * s, tor:184, head:26, aF:22, eF:30, aB:-10, eB:30, lF:16, kF:-8, lB:-4, kB:-20, face:2, ground: sg});
+  const kidAt = t => {
+    if (t < 1.62) return swing(t).P;
+    if (t < tf){ const P = swing(t).P, k = easeIO(seg(t, 1.62, 1.95)); P.head = lerp(P.head, 30, k); P.face = k > .5 ? 2 : 1; return P; }   // holds the finish and watches it go
+    if (t < tt) return mixPose(swing(tf).P, watch, easeO(seg(t, tf, tf + .25)));
+    const x = bx + 12 + (t - tt) * 78, ph = (t - tt) * 9;
+    const trot = run(ph, {x, y: sg - 74 * s - Math.abs(Math.sin(ph)) * 3, tor:170, aF:168, eF:-8, head:16, face:2, ground: sg});
+    if (t < tt + .2) return mixPose(watch, trot, seg(t, tt, tt + .2));
+    if (t < tj) return trot;
+    const xe = bx + 12 + (tj - tt) * 78, c = celeb(t - tj, xe, sg, s); return t < tj + .2 ? mixPose(trot, c, seg(t, tj, tj + .2)) : c; };
+  // the pitcher (facing the batter, smaller, further off): set, leg kick, the throw and the follow-through; once the ball
+  // is hit he turns round to watch it go, hands on his cap
+  const pS = .82, pY = h => pg - h * pS;
+  const pStand = pose({x: 600, y: pY(74), tor:182, head:2, aF:30, eF:100, aB:34, eB:96, face:0, ground: pg});
+  const pKick = pose({x: 604, y: pY(78), tor:188, head:4, lF:96, kF:-110, lB:-2, kB:-6, aF:26, eF:110, aB:30, eB:104, face:0, ground: pg});
+  const pCock = pose({x: 586, y: pY(66), tor:172, head:0, lF:56, kF:-16, lB:-40, kB:-30, aF:255, eF:70, aB:100, eB:20, face:0, ground: pg});
+  const pRel = pose({x: 574, y: pY(62), tor:150, head:-6, lF:48, kF:-20, lB:-56, kB:-36, aF:115, eF:8, aB:40, eB:70, face:0, ground: pg});
+  const pFol = pose({x: 568, y: pY(58), tor:132, head:-4, lF:40, kF:-30, lB:-88, kB:-24, aF:-10, eF:30, aB:20, eB:80, face:0, ground: pg});
+  const pSet = pose({x: 570, y: pY(70), tor:172, head:4, lF:20, kF:-30, lB:-20, kB:-30, aF:40, eF:60, aB:50, eB:50, face:0, ground: pg});
+  const pLook = pose({x: 572, y: pY(74), tor:184, head:30, lF:8, kF:-6, lB:-8, kB:-6, aF:168, eF:-140, aB:160, eB:-140, face:1, ground: pg});
+  const pAt = t => {
+    if (t < .25) return pStand;
+    if (t < .5) return mixPose(pStand, pKick, easeIO(seg(t, .25, .5)));
+    if (t < .78) return mixPose(pKick, pCock, easeIO(seg(t, .5, .78)));
+    if (t < tr) return mixPose(pCock, pRel, easeI(seg(t, .78, tr)));
+    if (t < 1.25) return mixPose(pRel, pFol, easeO(seg(t, tr, 1.25)));
+    if (t < 1.6) return mixPose(pFol, pSet, easeIO(seg(t, 1.25, 1.6)));
+    return mixPose(pSet, pLook, easeIO(seg(t, 1.7, 2.1))); };
+  // the catcher squats behind the plate with the mitt up; the umpire crouches behind, then signals the home run
+  const cSquat = pose({x: 146, y: cg - 40 * cS, tor:164, head:4, lF:98, kF:-138, lB:84, kB:-132, aF:76, eF:14, aB:30, eB:64, face:0, ground: cg});
+  const cUp = pose({x: 150, y: cg - 74 * cS, tor:184, head:30, lF:10, kF:-10, lB:-8, kB:-8, aF:40, eF:50, aB:20, eB:40, face:1, ground: cg});
+  const uCrouch = pose({x: 66, y: ug - 58 * uS, tor:150, head:10, lF:44, kF:-64, lB:24, kB:-60, aF:46, eF:30, aB:40, eB:36, face:0, ground: ug});
+  const uUp = pose({x: 66, y: ug - 74 * uS, tor:182, head:28, lF:8, kF:-6, lB:-8, kB:-6, aF:20, eF:30, aB:14, eB:30, face:0, ground: ug});
+  const uAt = t => { if (t < 1.55) return uCrouch; const P = mixPose(uCrouch, uUp, easeIO(seg(t, 1.55, 1.95)));
+    if (t > tl){ const k = clamp((t - tl) * 4, 0, 1), w = t * 13; P.aF = lerp(P.aF, 172 + Math.sin(w) * 9, k); P.eF = lerp(P.eF, -8 + Math.cos(w) * 14, k); }   // a finger twirled over the head
+    return P; };
+  pitcher.set(pAt(tr)); const rel = pitcher.handF.slice();
+  const land = [690, 140];
+  const cam = new Cam([[0, 392, 330, 1.12], [.85, 330, 360, 1.3], [1.15, 300, 380, 1.55], [tc, contact[0] - 10, contact[1], 1.75], [1.6, 380, 300, 1.35], [2.1, 540, 170, 1.25], [tl, 640, 160, 1.45], [3.0, 520, 250, 1.22], [3.35, 330, 350, 1.32], [4.4, 370, 330, 1.25], [5.8, 400, 300, 1.06]]);
+  const slow = [[1.12, .28], [1.5, .6], [1.85, 1]];
+  let last = -1, wasFront = null;
+  return {dur: 7.6, sounds: [[.05, 'organ'], [realOf(slow, tr), 'whoosh'], [realOf(slow, tc) - .01, 'crack'], [realOf(slow, tc) + .05, 'roar', 5.4], [realOf(slow, tl) - .05, 'chime'], [realOf(slow, tf + fk), 'bounce']]
+      .concat(fws.slice(0, 6).map(f => [realOf(slow, f.t), 'pop'])), frame(rt){
+    const t = warp(rt, slow), dt = last < 0 ? 0 : t - last; last = t;
+    // the batter and the bat
+    const P = kidAt(t); kid.set(P);
+    if (t < tf){ const sw = swing(t), front = sw.D[2] > .05;
+      if (front !== wasFront){ wasFront = front; kid.g.insertBefore(bat.g, front ? kid.armF.P.g : kid.T.g); }
+      bat.at(sw.H[0], sw.H[1], sw.V[0], sw.V[1], sw.D[2]); swoosh.push(sw.H[0] + sw.V[0] * bat.len, sw.H[1] + sw.V[1] * bat.len, t > 1.25 && t < tc + .12); }
+    else { swoosh.push(0, 0, false); if (bat.g.parentNode !== looseL) looseL.appendChild(bat.g); const f = flipAt(t), a = f[2] * R, dx = Math.cos(a), dy = Math.sin(a);
+      bat.at(f[0] - dx * bat.len * .55, f[1] - dy * bat.len * .55, dx, dy); }
+    if (dt > 0 && t >= tf + fk && t - dt < tf + fk) puffs.emit(flipAt(t)[0], fyE, 8, 3);
+    if (dt > 0 && t >= tt && Math.floor((t - tt) * 3) !== Math.floor((t - dt - tt) * 3) && t < tj) puffs.emit(P.x - 8, sg, 3, 2);
+    // the pitcher turns round once the ball is past him
+    const pP = pAt(t); pP.y -= Math.sin(Math.PI * seg(t, 1.72, 1.88)) * 10; pitcher.dir = t < 1.8 ? -1 : 1; pitcher.set(pP);
+    catcher.set(t < 1.6 ? cSquat : mixPose(cSquat, cUp, easeIO(seg(t, 1.6, 2.05)))); ump.set(uAt(t));
+    // the ball: in the pitcher's hand, pitched, hit, gone into the seats
+    let b, sc = 1, rot = 0, fl = false, op = 1;
+    if (t < tr){ b = pitcher.handF; sc = pS; }
+    else if (t < tc){ const u = seg(t, tr, tc); b = bez2(rel, [(rel[0] + contact[0]) / 2, Math.min(rel[1], contact[1]) - 26], contact, u); sc = lerp(pS, 1, u); rot = u * 900; fl = true; }
+    else if (t < tl){ const u = seg(t, tc, tl); b = bez2(contact, [470, -120], land, u); sc = lerp(1, .32, u); rot = 900 + u * 2400; fl = true; }
+    else { b = land; sc = .32; op = 0; }
+    ball.at(b[0], b[1], rot, sc, op); trail.push(b[0], b[1], fl && t > tr + .03);
+    const gy0 = t < tc ? lerp(pg, sg, seg(t, tr, tc)) : sg; bsh.setAttribute('cx', b[0].toFixed(1)); bsh.setAttribute('cy', (gy0 + 2).toFixed(1)); bsh.setAttribute('rx', (7 * sc).toFixed(1)); bsh.setAttribute('ry', (2.4 * sc).toFixed(1)); bsh.setAttribute('opacity', t < tc && t >= tr ? 1 : 0);
+    burst.at(contact[0], contact[1], seg(t, tc - .01, tc + .3)); plop.at(land[0], land[1], seg(t, tl, tl + .45)); puffs.step();
+    // the crowd stands as it flies and goes wild when it lands
+    const party = t >= tc ? clamp((t - tc - .25) * 1.6, 0, 1) : 0;
+    cheerCrowd(S.all, rt, party); flashes.at(rt, party); boardsGoal(S, rt, t >= tl - .2, 'HOME RUN!');
+    fws.forEach(f => f.fw.at((t - f.t) / 1.2));
+    flash.setAttribute('opacity', (t >= tc ? Math.max(0, .45 - (t - tc) * 2.2) : 0).toFixed(2));
+    rays.at(seg(t, tl - .25, tl + .3), rt); banner.at(seg(t, tl - .25, tl + .3), rt); conf.step(t > tl);
+    let [cx, cy, z] = cam.at(t);
+    if (t > tc + .05 && t < tl){ const k = smooth(seg(t, tc + .05, tc + .4)) * (1 - smooth(seg(t, tl - .3, tl))); cx = lerp(cx, b[0], k * .75); cy = lerp(cy, b[1] + 30, k * .6); }
+    const shk = t >= tc ? Math.exp(-(t - tc) * 7) * 7 : 0;
+    return {x: cx + Math.sin(rt * 61) * shk, y: cy + Math.cos(rt * 47) * shk, z};
+  }};
+}
+
+// ================================================================ scene: the gymnast's tumbling pass, stuck
+// An arena with the judges at their table. A salute, the run, a round-off (with its half turn), a back handspring and
+// a high back tuck in slow motion, the landing stuck, the judges' cards: 10, 10, 10.
+function sceneGym(world, ui, look){
+  el('rect', {x: -M, y: -M, width: W + 2 * M, height: H + 2 * M, fill:'url(#chArena)'}, world);
+  for (let i = 0; i < 8; i++) el('circle', {cx: -20 + i * 120, cy: 14, r: 80, fill:'url(#chGlow)', opacity:.3}, world);
+  el('rect', {x: -M, y: 62, width: W + 2 * M, height: 190, fill:'#1d1650'}, world);
+  const blocks = crowd(world, 80, 6, 26, 5.2, '#241c5e', 64);
+  el('rect', {x: -M, y: 238, width: W + 2 * M, height: 24, fill:'#7546d6'}, world);
+  const tb = el('text', {x: 400, y: 255, fill:'#fff', 'font-family': FONT, 'font-weight':800, 'font-size':15, 'text-anchor':'middle', 'letter-spacing':3}, world); tb.textContent = 'PAGE QUEST GYMNASTICS  •  FLIP  •  READ  •  WIN';
+  const flashes = new Flashes(world, 22, 80, 230);
+  // the competition floor: a red border round the blue square, in perspective, with its white line
+  el('rect', {x: -M, y: 262, width: W + 2 * M, height: H - 262 + M, fill:'#1b2142'}, world);
+  el('path', {d:`M${-M},292 L${W + M},292 L${W + M + 260},${H + M} L${-M - 260},${H + M} Z`, fill:'#c4313f'}, world);
+  el('path', {d:`M${-M + 30},304 L${W + M - 30},304 L${W + M + 200},${H + M} L${-M - 200},${H + M} Z`, fill:'url(#chMat)'}, world);
+  el('path', {d:`M${-M + 44},310 L${W + M - 44},310 L${W + M + 180},${H + M} L${-M - 180},${H + M} Z`, fill:'none', stroke:'#fff', 'stroke-width':3, opacity:.85}, world);
+  for (let i = -6; i <= 14; i++) el('line', {x1: 400 + (i * 70 - 400) * .9, y1: 304, x2: 400 + (i * 70 - 400) * 1.8, y2: H + M, stroke:'#fff', 'stroke-width':1, opacity:.07}, world);
+  el('ellipse', {cx: 430, cy: 430, rx: 480, ry: 110, fill:'url(#chPool)'}, world);
+  // the judges at their table on the far side, and the cards they hold up
+  const judges = [330, 400, 470].map((x, i) => { const g = el('g', {}, world);
+    el('path', {d:`M${x - 15},300 C${x - 15},281 ${x + 15},281 ${x + 15},300 Z`, fill:'#2b2f4a', stroke: OUT, 'stroke-width':2}, g);
+    el('circle', {cx: x, cy: 272, r: 9, fill: pick(SKINS), stroke: OUT, 'stroke-width':2}, g);
+    el('path', {d:`M${x - 9.5},271 C${x - 10},260 ${x + 10},260 ${x + 9.5},271 C${x + 5},266 ${x - 5},266 ${x - 9.5},271 Z`, fill: pick(HAIRS)}, g);
+    const arm = el('path', {stroke:'#2b2f4a', 'stroke-width':5, 'stroke-linecap':'round', fill:'none'}, g), card = el('g', {}, g);
+    el('rect', {x: -14, y: -11, width: 28, height: 21, rx: 2.5, fill:'#fff', stroke: OUT, 'stroke-width':2}, card);
+    const ct = el('text', {x: 0, y: .5, fill:'#d42a35', 'font-family': FONT, 'font-weight':800, 'font-size':16, 'text-anchor':'middle', 'dominant-baseline':'central'}, card); ct.textContent = '10';
+    return {x, arm, card, t: 3.35 + i * .15}; });
+  const table = new Part(el('g', {}, world), 2);
+  table.shape('#e9edf7', 'M300,284 L500,284 L504,306 L296,306 Z'); table.detail({d:'M300,284 L500,284 L500,289 L300,289 Z', fill:'#c4313f'});
+  const jtx = el('text', {x: 400, y: 299, fill:'#2b2f4a', 'font-family': FONT, 'font-weight':800, 'font-size':10, 'text-anchor':'middle', 'letter-spacing':3}, table.fi); jtx.textContent = 'JUDGES';
+  const beams = [0, 1, 2].map(() => el('path', {d:'M0,0 L-80,600 L80,600 Z', fill:'url(#chBeam)', opacity:.35}, world));
+  const puffs = new Puffs(el('g', {}, world), '#ffffff', '#dfe6ff');
+  const s = 1.08, gy = 452, kid = new Kid(el('g', {}, world), Object.assign({}, look, {shorts: look.kit, leo: true, bare: true, num: ''}), 1, s);
+  const rays = new Rays(ui, W / 2, 110), banner = new Banner(ui, 'PERFECT 10!', 108, 84), conf = new Confetti(ui, 90);
+  const flash = el('rect', {x:0, y:0, width:W, height:H, fill:'#fff', opacity:0}, ui);
+  // body shapes, drawn upright; a flip turns them with rot()
+  const SH = {
+    hurdle: pose({tor:178, head:4, aF:176, eF:-4, aB:184, eB:-4, lF:78, kF:-92, lB:-10, kB:-10, fF:-40, fB:-60, face:0}),
+    reach: pose({tor:180, head:-6, aF:190, eF:0, aB:198, eB:0, lF:14, kF:-36, lB:-34, kB:-6, fF:-50, fB:-60, face:0}),
+    hand: pose({tor:180, head:0, aF:180, eF:0, aB:186, eB:0, lF:0, kF:0, lB:0, kB:0, fF:-70, fB:-70, face:0}),
+    snap: pose({tor:176, head:4, aF:170, eF:-4, aB:176, eB:-4, lF:28, kF:-24, lB:22, kB:-20, fF:-10, fB:-10, face:0}),
+    sit: pose({tor:166, head:-4, aF:-36, eF:10, aB:-40, eB:10, lF:40, kF:-70, lB:34, kB:-66, fF:0, fB:0, face:0}),
+    arch: pose({tor:188, head:20, aF:190, eF:0, aB:198, eB:0, lF:-12, kF:-6, lB:-16, kB:-8, fF:-60, fB:-60, face:0}),
+    tuck: pose({tor:164, head:-18, aF:66, eF:46, aB:58, eB:50, lF:128, kF:-146, lB:122, kB:-146, fF:-60, fB:-60, face:0}),
+    open: pose({tor:176, head:6, aF:150, eF:-6, aB:140, eB:-6, lF:16, kF:-20, lB:12, kB:-22, fF:-20, fB:-20, face:0}),
+    land: pose({tor:168, head:-4, aF:110, eF:0, aB:104, eB:0, lF:40, kF:-76, lB:34, kB:-72, fF:0, fB:0, face:0}),
+    salute: pose({tor:190, head:18, aF:140, eF:-6, aB:228, eB:-6, lF:4, kF:-2, lB:-6, kB:-2, fF:0, fB:-10, face:1})};
+  const at = (P, x, y) => Object.assign(P, {x, y, ground: gy});
+  // the round-off's half turn mirrors the figure on its hands (the facing flips at T3); its arms are mirrored with it,
+  // so the hands stay where they were planted. Upside down the near arm passes in front of the head, as a near arm does
+  // seen from the side: on the handstand it runs straight down the middle, clear of the face on either side of the
+  // turn. Raised while the body is upright it goes behind the head, so the salute's hand shows above the face.
+  const handM = Object.assign({}, SH.hand, {aF: 360 - SH.hand.aF, aB: 360 - SH.hand.aB});
+  // the arms stretch (AL) while they are raised or carry the body, so the hands, not the head, meet the floor
+  const AL = 1.38, hs = gy - (50.6 + 47 * AL * .993) * s, st = gy - 74 * s, T0 = .4, T1 = .95, T2 = 1.1, T3 = 1.28, T4 = 1.45, T5 = 1.52, T7 = 1.86, T8 = 1.93, T9 = 2.7, tS = 3.95;
+  const x2 = 292, x3 = 334, x4 = 378, x5 = 384, x6 = 442, x7 = 498, x8 = 504, x9 = 612, y4 = gy - 64 * s, y5 = gy - 60 * s, y7 = gy - 64 * s, y8 = gy - 60 * s, y9 = gy - 62 * s;
+  const gymAt = t => {
+    if (t < T0){ const k = Math.sin(seg(t, .04, .34) * Math.PI); return pose({x: 70, y: st, tor:180, head: 8 * k, aF: lerp(10, 140, k), eF:-4, aB:-10, eB:20, lF:2, kF:-4, lB:-4, kB:-4, fF:-20, face:1, ground: gy}); }
+    if (t < T1){ const k = seg(t, T0, T1), ph = (t - T0) * 15, R0 = run(ph, {x: 70 + (248 - 70) * (.4 * k + .6 * k * k), y: st - Math.abs(Math.sin(ph)) * 6, tor:168, face:0, ground: gy});
+      return t < T0 + .15 ? mixPose(pose({x: 70, y: st, tor:180, aF:10, eF:-4, aB:-10, eB:20, lF:2, kF:-4, lB:-4, kB:-4, fF:-20, face:1, ground: gy}), R0, smooth(seg(t, T0, T0 + .15))) : R0; }
+    if (t < T2){ const k = easeO(seg(t, T1, T2)); return at(mixPose(run((T1 - T0) * 15, {tor:168, face:0}), SH.hurdle, k), lerp(248, x2, k), st - 14 * k); }
+    if (t < T3){ const k = seg(t, T2, T3), sh = k < .3 ? mixPose(SH.hurdle, SH.reach, smooth(k / .3)) : mixPose(SH.reach, SH.hand, (k - .3) / .7);
+      return at(rot(sh, -180 * Math.pow(k, 1.15)), lerp(x2, x3, k), lerp(st - 14, hs, smooth(k))); }
+    if (t < T4){ const k = seg(t, T3, T4); return at(rot(mixPose(handM, SH.snap, k), 180 + 180 * k), lerp(x3, x4, k), lerp(hs, y4, easeI(k))); }
+    if (t < T5){ const k = easeO(seg(t, T4, T5)); return at(mixPose(SH.snap, SH.sit, k), lerp(x4, x5, k), lerp(y4, y5, k)); }
+    if (t < T7){ const k = seg(t, T5, T7), sh = k < .5 ? mixPose(SH.sit, SH.arch, smooth(k * 2)) : mixPose(SH.arch, SH.snap, smooth(k * 2 - 1));
+      const y = k < .5 ? lerp(y5, hs, smooth(k * 2)) - Math.sin(k * 2 * Math.PI) * 10 : lerp(hs, y7, easeI(k * 2 - 1)); return at(rot(sh, 360 * k), lerp(x5, x7, k), y); }
+    if (t < T8){ const k = seg(t, T7, T8); return at(mixPose(SH.snap, SH.sit, Math.sin(k * Math.PI) * .7), lerp(x7, x8, k), lerp(y7, y8, k)); }
+    if (t < T9){ const u = seg(t, T8, T9), th = 360 * (.3 * u + .7 * smooth(u));
+      const sh = u < .14 ? mixPose(SH.sit, SH.open, u / .14) : u < .32 ? mixPose(SH.open, SH.tuck, smooth((u - .14) / .18)) : u < .68 ? SH.tuck : u < .88 ? mixPose(SH.tuck, SH.open, smooth((u - .68) / .2)) : mixPose(SH.open, SH.land, (u - .88) / .12);
+      return at(rot(sh, th), lerp(x8, x9, u), lerp(y8, y9, u) - 4 * 112 * u * (1 - u)); }
+    if (t < T9 + .2){ const k = seg(t, T9, T9 + .2); return at(Object.assign({}, SH.land), x9, y9 + Math.sin(k * Math.PI) * 7); }
+    const k = easeO(seg(t, T9 + .2, T9 + .55)), P = at(mixPose(SH.land, SH.salute, k), x9, lerp(y9, st, k));
+    if (t > tS){ const w = t - tS; P.aF = 140 + Math.sin(w * 9) * 12; P.face = 2; }
+    return P; };
+  const armAt = t => t < T0 ? 1 + (AL - 1) * Math.sin(seg(t, .04, .34) * Math.PI) : t < T1 ? 1 : t < T8 ? lerp(1, AL, smooth(seg(t, T1, T2)))
+    : t < T9 ? lerp(AL, 1, smooth(seg(t, T8, T8 + .25))) : lerp(1, AL, easeO(seg(t, T9 + .2, T9 + .55)));
+  // the camera follows the pass, holds on the landing, looks at the judges as the cards go up, then takes it all in
+  const cam = new Cam([[0, 200, 340, 1.4], [.4, 210, 345, 1.35], [.95, 300, 350, 1.3], [1.3, 380, 340, 1.28], [1.7, 450, 330, 1.25], [2.0, 520, 330, 1.25], [2.3, 556, 312, 1.22], [T9, 600, 350, 1.4], [3.15, 595, 340, 1.42], [3.45, 440, 282, 1.85], [3.9, 440, 282, 1.85], [4.4, 520, 300, 1.14], [5.6, 530, 300, 1.1]]);
+  // slow motion over the top of the salto (real seconds): about 56 to 273 degrees of the turn
+  const slow = [[2.10, .35], [3.157, 1]];
+  let last = -1;
+  return {dur: 7.6, sounds: [[realOf(slow, T2), 'whoosh'], [realOf(slow, T3), 'mat'], [realOf(slow, T4), 'mat'], [realOf(slow, (T5 + T7) / 2), 'mat'], [realOf(slow, T7), 'mat'], [realOf(slow, T8 + .02), 'whoosh'], [realOf(slow, 2.25), 'whoosh'],
+      [realOf(slow, T9), 'land'], [realOf(slow, T9) + .03, 'roar', 4.4], [realOf(slow, T9) + .08, 'applause', 4.2]].concat(judges.map(j => [realOf(slow, j.t), 'clap']), [[realOf(slow, tS), 'chime']]), frame(rt){
+    const t = warp(rt, slow), dt = last < 0 ? 0 : t - last; last = t;
+    kid.dir = t < T3 ? 1 : -1; const P = gymAt(t), r = wrap(P.aF - P.tor + 180); P.arm = armAt(t); P.behind = r > 125 && r < 235 && Math.cos(P.tor * Math.PI / 180) < .5; kid.set(P);
+    [[T3, x3, 8], [(T5 + T7) / 2, x6, 8], [T4, x4, 6], [T7, x7, 6], [T9, x9, 16]].forEach(([tt, x, n]) => { if (dt > 0 && t >= tt && t - dt < tt) puffs.emit(x, gy, n, 3); });
+    puffs.step();
+    const party = clamp((t - T9) * 3, 0, 1); cheerCrowd(blocks, rt, party); flashes.at(rt, party);
+    judges.forEach(j => { const k = clamp((t - j.t) / .22, 0, 1), y = lerp(292, 244, back(k)), x = j.x + 13;
+      j.card.setAttribute('transform', `translate(${x} ${y.toFixed(1)}) rotate(${(k ? Math.sin(t * 6 + j.x) * 3 : 0).toFixed(1)})`);
+      j.arm.setAttribute('d', `M${j.x + 9},288 L${x - 2},${(y + 12).toFixed(1)}`); });
+    flash.setAttribute('opacity', (t >= tS ? Math.max(0, .5 - (t - tS) * 2.4) : 0).toFixed(2));
+    beams.forEach((b, i) => b.setAttribute('transform', `translate(${150 + i * 250} -40) rotate(${(Math.sin(t * .8 + i * 2.1) * 22).toFixed(1)})`));
+    rays.at(seg(t, tS, tS + .55), rt); banner.at(seg(t, tS, tS + .55), rt); conf.step(t > tS);
+    const [cx, cy, z] = cam.at(t); return {x: cx, y: cy, z};
+  }};
+}
+
+const SCENES = {goal: sceneGoal, header: sceneHeader, bicycle: sceneBicycle, freekick: sceneFreeKick, team: sceneTeam, slide: sceneSlide, trophy: sceneTrophy, swish: sceneSwish, homerun: sceneHomeRun, gymnast: sceneGym};
+// 'soccer' picks one of the scoring scenes, never the same one twice in a row; 'sport' picks a sport the same way
 const SOCCER = ['goal', 'header', 'bicycle', 'freekick']; let lastSoccer = '';
 function soccerPick(){ const opts = SOCCER.filter(k => k !== lastSoccer); return lastSoccer = pick(opts); }
+const SPORTS = ['soccer', 'swish', 'homerun', 'gymnast']; let lastSport = '';
+function sportPick(){ const k = lastSport = pick(SPORTS.filter(k => k !== lastSport)); return k === 'soccer' ? soccerPick() : k; }
 
 // ================================================================ the pop-up
 const CSS = `.cheer-ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(5,9,26,.72);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:chFade .25s ease-out}
@@ -932,7 +1268,7 @@ function build(kind, o){
   const camG = el('g', {}, svg), world = el('g', {}, camG), ui = el('g', {});
   el('rect', {x:0, y:0, width:W, height:H, fill:'url(#chVig)', 'pointer-events':'none'}, svg);
   svg.appendChild(ui);
-  if (kind === 'soccer') kind = soccerPick();
+  if (kind === 'soccer') kind = soccerPick(); else if (kind === 'sport') kind = sportPick();
   const sc = (Object.prototype.hasOwnProperty.call(SCENES, kind) ? SCENES[kind] : sceneGoal)(world, ui, lookOf(o.look));
   const frame = t => { CLOCK = t; const c = sc.frame(t) || {x: W / 2, y: H / 2, z: 1}; const z = Math.max(1, c.z || 1), hw = W / 2 / z, hh = H / 2 / z;
     const x = clamp(c.x, hw - M * .9, W - hw + M * .9), y = clamp(c.y, hh - M * .9, H - hh + M * .9);
