@@ -99,7 +99,7 @@
     return F;
   }
   // rounded-rect path
-  function bbRR(cx, x, y, w, h, r){ r = Math.min(r, w / 2, h / 2); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
+  function bbRR(cx, x, y, w, h, r){ r = Math.max(0, Math.min(r, w / 2, h / 2)); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
   // glass HUD pill: small label over a big Baloo number. Returns {x,y,w,h} (for fly-to targets). bump 0..1 scales it up briefly.
   function bbPill(cx, x, y, label, value, o){
     o = o || {}; const h = o.h || 50, align = o.align || 'left', bump = o.bump || 0;
@@ -268,7 +268,7 @@
           x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 5; x.beginPath(); x.ellipse(c.x, c.y + 2, r.r * rx, r.r * ry, 0, 0, 7); x.stroke();
           x.save(); x.shadowColor = r.col; x.shadowBlur = 10; x.strokeStyle = r.col; x.lineWidth = 3; x.beginPath(); x.ellipse(c.x, c.y, r.r * rx, r.r * ry, 0, 0, 7); x.stroke(); x.restore();
           const hy = c.y - (r.r - 0.09) * ry * (i === 0 ? 0 : 1);
-          hole(x, c.x, hy, 0.085 * rx, 0.085 * ry * 0.75, r.col);
+          hole(x, c.x, hy, 0.085 * rx, 0.085 * ry * 0.75);
         }
         x.font = `800 ${clamp(rx * 0.1, 11, 20)}px ${HF}`; x.textAlign = 'center'; x.textBaseline = 'middle';
         for (let i = RINGS.length - 1; i >= 0; i--){ const r = RINGS[i]; const tx = i === 0 ? c.x : c.x + (r.r - 0.09) * rx * 0.75, ty = i === 0 ? c.y + 0.12 * ry : c.y + (r.r - 0.09) * ry * 0.55;
@@ -276,7 +276,7 @@
         HOLES.forEach(h => { const p = boardP(h.u, h.w), hrx = h.r * boardRX(h.w), hry = h.r * ry;
           x.fillStyle = '#2b1150'; x.beginPath(); x.ellipse(p.x, p.y, hrx * 1.35, hry * 1.35, 0, 0, 7); x.fill();
           x.save(); x.shadowColor = '#ffd23f'; x.shadowBlur = 14; x.strokeStyle = '#ffd23f'; x.lineWidth = 3; x.beginPath(); x.ellipse(p.x, p.y, hrx * 1.35, hry * 1.35, 0, 0, 7); x.stroke(); x.restore();
-          hole(x, p.x, p.y, hrx * 0.75, hry * 0.6, '#ffd23f');
+          hole(x, p.x, p.y, hrx * 0.75, hry * 0.6);
           numTag(x, '100', p.x, p.y + hry * 1.05 + 9, '#ffd23f', clamp(rx * 0.1, 11, 20)); });
         numTag(x, '10', L.cxm, boardP(0, 0.1).y, '#9fb0d8', clamp(rx * 0.1, 11, 20));
         // board rim
@@ -316,8 +316,8 @@
         const bz = 128; BALL = bbLayer(bz, bz, 1); const bg = BALL.x.createRadialGradient(bz * 0.33, bz * 0.3, bz * 0.04, bz / 2, bz / 2, bz / 2);
         bg.addColorStop(0, '#fffaf0'); bg.addColorStop(0.45, '#ecd4a2'); bg.addColorStop(0.85, '#a37a40'); bg.addColorStop(1, '#6d4c22'); BALL.x.fillStyle = bg; BALL.x.beginPath(); BALL.x.arc(bz / 2, bz / 2, bz / 2 - 1, 0, 7); BALL.x.fill();
       }
-      function hole(x, hx, hy, hrx, hry, rim){ const g2 = x.createRadialGradient(hx, hy - hry * 0.5, 1, hx, hy, hrx); g2.addColorStop(0, '#000'); g2.addColorStop(0.7, '#05030c'); g2.addColorStop(1, '#2a2048');
-        x.fillStyle = g2; x.beginPath(); x.ellipse(hx, hy, hrx, hry, 0, 0, 7); x.fill(); x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(hx, hy + 1, hrx, hry, 0, 0.2, Math.PI - 0.2); x.stroke(); void rim; }
+      function hole(x, hx, hy, hrx, hry){ const g2 = x.createRadialGradient(hx, hy - hry * 0.5, 1, hx, hy, hrx); g2.addColorStop(0, '#000'); g2.addColorStop(0.7, '#05030c'); g2.addColorStop(1, '#2a2048');
+        x.fillStyle = g2; x.beginPath(); x.ellipse(hx, hy, hrx, hry, 0, 0, 7); x.fill(); x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 1.5; x.beginPath(); x.ellipse(hx, hy + 1, hrx, hry, 0, 0.2, Math.PI - 0.2); x.stroke(); }
       function numTag(x, t, tx, ty, col, fs){ x.font = `800 ${fs}px ${HF}`; const w = x.measureText(t).width + fs * 0.7; x.fillStyle = 'rgba(10,8,30,.75)'; bbRR(x, tx - w / 2, ty - fs * 0.62, w, fs * 1.24, fs * 0.62); x.fill();
         x.fillStyle = col; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, tx, ty + 1); }
       k.onResize = layout; k.size();
@@ -327,19 +327,22 @@
       function newBall(){ ball = {mode:'rest', x:0, s:0.07, v:0, vx:0, spin:0, h:0, t:0, sq:0}; trail = []; }
       function begin(){ UI.hide(); state = 'play'; left = BALLS; score = 0; shown = 0; sunk = []; hint = 4; streak = 0; glow = []; J.clear(); newBall(); }
       function startScreen(){ state = 'menu'; newBall(); UI.start({emoji:'🎯', title:'Roll & Score', icon:'👆', how:'Swipe up to roll the ball. The small corner holes are worth <b>100!</b>', onPlay:begin}); }
-      function finish(){ state = 'end'; const res = api.saveScore(score); if (res.isBest && score > 0) api.confetti(60);
+      function finish(){ state = 'end'; const res = api.saveScore(score);   // the app throws the confetti for a new best
         k.after(700, () => UI.end({emoji:'🎯', title: score >= 350 ? 'Arcade legend!' : score >= 250 ? 'Great rolling!' : 'Nice rolling!', score, unit:'points', res, stars:[150, 250, 350], extra:[`${sunk.filter(q => q.pts >= 50).length} bullseyes & corner shots`], onAgain:begin})); }
       // --- input ---
-      const fl = flickTracker(); let drag = false;
-      k.on(k.cv, 'pointerdown', e => { if (state !== 'play' || !ball || ball.mode !== 'rest') return; const p = k.pt(e); if (p.y < L.laneTop) return; drag = true; try { k.cv.setPointerCapture(e.pointerId); } catch(_){} fl.reset(p); ball.mode = 'hold'; });
-      k.on(k.cv, 'pointermove', e => { if (!drag) return; const p = k.pt(e); fl.add(p); ball.x = clamp((p.x - L.cxm) / laneHW(ball.s), -0.8, 0.8); });
+      // One finger rolls the ball. A second finger's touches were mixed into the first finger's swipe: a tap anywhere
+      // launched the ball, or cancelled the swipe.
+      const fl = flickTracker(); let drag = false, dragId = null;
+      k.on(k.cv, 'pointerdown', e => { if (state !== 'play' || !ball || ball.mode !== 'rest') return; const p = k.pt(e); if (p.y < L.laneTop) return; drag = true; dragId = e.pointerId; try { k.cv.setPointerCapture(e.pointerId); } catch(_){} fl.reset(p); ball.mode = 'hold'; });
+      k.on(k.cv, 'pointermove', e => { if (!drag || e.pointerId !== dragId) return; const p = k.pt(e); fl.add(p); ball.x = clamp((p.x - L.cxm) / laneHW(ball.s), -0.8, 0.8); });
       const release = e => {
-        if (!drag) return; drag = false; fl.add(k.pt(e)); const v = fl.vel(), laneLen = L.laneBot - L.laneTop;
+        if (!drag || e.pointerId !== dragId) return; drag = false; fl.add(k.pt(e)); const v = fl.vel(), laneLen = L.laneBot - L.laneTop;
         const vs = -v.vy / laneLen;
         if (vs < 0.5 || v.dist < 20){ ball.mode = 'rest'; hint = 2.5; return; }
         ball.v = clamp(vs * 0.8, 0, 3.8); ball.vx = clamp(v.vx / laneHW(0.1) * 0.35, -1.6, 1.6); ball.mode = 'roll'; hint = 0; ball.sq = 1;
       };
-      k.on(k.cv, 'pointerup', release); k.on(k.cv, 'pointercancel', release);
+      // a touch the iPad cancels puts the ball back in the hand: it was rolled, and one of the nine balls used up
+      k.on(k.cv, 'pointerup', release); k.on(k.cv, 'pointercancel', e => { if (!drag || e.pointerId !== dragId) return; drag = false; if (ball) ball.mode = 'rest'; });
       function scoreAt(u, w){
         for (let i = 0; i < HOLES.length; i++){ const h = HOLES[i]; if (Math.hypot(u - h.u, w - h.w) < h.r) return {pts:100, u:h.u, w:h.w, g:'h' + i}; }
         const d = Math.hypot(u - CEN.u, w - CEN.w);
@@ -475,9 +478,8 @@
         if (state === 'play' || state === 'end') update(dt); else { time += dt; J.update(dt); }
         draw();
       });
-      el.__rb = () => ({state, mode: ball ? ball.mode : null, left, score}); // read-only peek for automated tests
       startScreen();
-      return () => { UI.destroy(); k.cleanup(); delete el.__rb; };
+      return () => { UI.destroy(); k.cleanup(); };
     }
   };
 })();

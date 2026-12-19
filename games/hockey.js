@@ -320,7 +320,6 @@
       const pads = [mkPad(0), mkPad(1)];
       function mkPad(side){ return {side, a: side ? LEN - 110 : 110, x: WID/2, ta: side ? LEN - 110 : 110, tx: WID/2, va: 0, vx: 0, ptr: null, sq: 0}; }
       const ai = {ta: LEN - 110, tx: WID/2, off: 0, cool: 0};
-      el._hk = () => ({mode, score: score.slice(), puck: toS(puck.a, puck.x), pad: toS(pads[0].a, pads[0].x), pad2: toS(pads[1].a, pads[1].x), pa: puck.a, px: puck.x, port});
 
       // ---- title and result cards ----
       const menu = () => {
@@ -340,11 +339,12 @@
         mode = 'over';
         const p1win = score[0] > score[1];
         if (players === 1){
-          const r = api.saveScore(score[0]);
+          // saved with the app's confetti held back: a lost match is no cause for it, even when it is a new best
+          const w = window, orig = w.confetti; let r; try { w.confetti = () => {}; r = api.saveScore(score[0]); } finally { w.confetti = orig; }
           const stars = p1win ? (score[1] <= 3 ? 3 : 2) : 1;
           F.end({head: p1win ? 'You win! 🎉' : 'Robot wins this time', score: score[0], unit: `goal${score[0] === 1 ? '' : 's'} · final ${score[0]} – ${score[1]}`, stars, best: r.best, isBest: r.isBest,
             buttons: [{id: 'menu', label: 'Change mode'}], onPlay: begin, onBtn: menu});
-          if (p1win && !RM) api.confetti(40);
+          if (p1win){ if (r.isBest) api.confetti(60); else if (!RM) api.confetti(40); }
         } else {
           F.end({head: `${p1win ? 'Player 1' : 'Player 2'} wins! 🎉`, noScore: true, lines: [`<span style="font:800 54px 'Baloo 2',sans-serif;color:#fff"><span style="color:${BLUE}">${score[0]}</span> – <span style="color:${RED}">${score[1]}</span></span>`],
             buttons: [{id: 'menu', label: 'Change mode'}], onPlay: begin, onBtn: menu});
@@ -436,7 +436,7 @@
       };
       const wallSpark = () => { const sp = Math.hypot(puck.va, puck.vx); if (sp > 700 && hitCd <= 0){ hitCd = 0.06; const p = toS(puck.a, puck.x); F.burst(p.x, p.y, {n: 5, color: '#cfe6ff', speed: 180, life: 0.35, size: 2.5, kind: 'spark', glow: true, drag: 5}); puck.sq = Math.max(puck.sq, 0.5); } };
       const goal = side => {   // side = who scored
-        score[side]++; el.dataset.score = score.join('-'); rally = 0;
+        score[side]++; rally = 0;
         glow[side ? 0 : 1] = 1;
         const end = side ? 0 : LEN, gp = toS(end, WID/2), col = side ? RED : BLUE;
         F.shake(0.6); F.flash(0.55, side ? RED_RGB : BLUE_RGB); F.hitPause(0.22);
@@ -468,10 +468,13 @@
         }
         post(0, GOAL_LO); post(0, GOAL_HI); post(LEN, GOAL_LO); post(LEN, GOAL_HI);
         hitPad(pads[0]); hitPad(pads[1]);
+        // a paddle can press the puck into a wall: put it back on the table (it was held on the rail, drawn there)
+        puck.x = Math.max(PR, Math.min(WID - PR, puck.x));
+        if (!(puck.x > GOAL_LO && puck.x < GOAL_HI)) puck.a = Math.max(PR, Math.min(LEN - PR, puck.a));
         const sp = Math.hypot(puck.va, puck.vx); if (sp > MAXV) { puck.va *= MAXV/sp; puck.vx *= MAXV/sp; }
         if (puck.a < -PR) goal(1); else if (puck.a > LEN + PR) goal(0);
       };
-      let trailT = 0;
+      let trailT = 0, stall = 0;
       const update = dt => {
         F.tick(dt);
         if (F.paused()) return;           // hit pause on a goal
@@ -481,7 +484,14 @@
           if (pause > 0) pause -= dt;
           for (let i = 0; i < 4; i++) step(dt/4);
           const f = Math.exp(-0.32*dt); puck.va *= f; puck.vx *= f; puck.spin *= Math.exp(-1.5*dt);
-          if (mode === 'play' && pause <= 0 && Math.hypot(puck.va, puck.vx) < 6 && Math.abs(puck.a - MID) < PR) puck.va += (Math.random() < 0.5 ? -60 : 60);
+          if (mode === 'play' && pause <= 0){
+            const spd = Math.hypot(puck.va, puck.vx);
+            if (spd < 6 && Math.abs(puck.a - MID) < PR) puck.va += (Math.random() < 0.5 ? -60 : 60);
+            // The robot strikes only from behind the puck, so one that crept to a stop along its back wall, in its corners or
+            // in its goal mouth was never hit again, and the match could not go on. After 2 s it is sent back to the child.
+            stall = players === 1 && puck.a > MID && spd < 10 ? stall + dt : 0;
+            if (stall > 2){ stall = 0; puck.va = -260; puck.vx = (WID/2 - puck.x) * 0.8; }
+          } else stall = 0;
         }
         trailT += dt;
         if (trailT > 1/60){ trailT = 0; const p = toS(puck.a, puck.x), t = trail[trailI]; t.x = p.x; t.y = p.y; t.on = Math.hypot(puck.va, puck.vx) > 380; trailI = (trailI + 1) % trail.length; }
@@ -562,9 +572,9 @@
       };
       const frame = now => {
         if (!alive) return;
+        raf = requestAnimationFrame(frame); // the next frame is asked for first, so one bad frame cannot stop the game for good
         const dt = Math.min(0.033, (now - (last || now))/1000); last = now;
         update(dt); draw();
-        raf = requestAnimationFrame(frame);
       };
       size(); window.addEventListener('resize', size);
       menu();
@@ -577,7 +587,7 @@
         cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move);
         cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
         F.cleanup();
-        delete el._hk; el.innerHTML = '';
+        el.innerHTML = '';
       };
     }
   };

@@ -7,26 +7,8 @@
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a);
   const eOut = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3), eIn = t => { t = clamp(t, 0, 1); return t * t; };
   const eBack = t => { t = clamp(t, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-  const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const mkCanvas = (w, h, d) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * d)); c.height = Math.max(1, Math.round(h * d)); const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); return [c, x]; };
-  const rrPath = (x, X, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); x.beginPath(); x.moveTo(X + r, y); x.arcTo(X + w, y, X + w, y + h, r); x.arcTo(X + w, y + h, X, y + h, r); x.arcTo(X, y + h, X, y, r); x.arcTo(X, y, X + w, y, r); x.closePath(); };
-  // a soft blurred blob of a path (a cast shadow); canvas filters are not on every iPad, so this uses an offset shadow
-  const soft = (x, d, blur, col, path) => { x.save(); x.shadowColor = col; x.shadowBlur = blur * d; x.shadowOffsetX = 10000 * d; x.translate(-10000, 0); x.fillStyle = '#000'; path(); x.fill(); x.restore(); };
-  // wood: a gradient plank with grain lines and a knot or two (drawn once into a cached layer)
-  function wood(x, X, Y, w, h, c0, c1, grain, seed, vertical){
-    const g = vertical ? x.createLinearGradient(X, Y, X + w, Y) : x.createLinearGradient(X, Y, X, Y + h); g.addColorStop(0, c0); g.addColorStop(1, c1);
-    x.fillStyle = g; x.fillRect(X, Y, w, h);
-    const R = seeded(seed || 7), L = vertical ? w : h, Lo = vertical ? h : w, n = Math.max(6, Math.round(L / 5));
-    x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.lineCap = 'round';
-    for (let i = 0; i < n; i++){
-      const p = R() * L, amp = 1 + R() * 5, fr = 0.004 + R() * 0.012, ph = R() * 6.3;
-      x.strokeStyle = grain.replace('A', (0.05 + R() * 0.16).toFixed(3)); x.lineWidth = 0.5 + R() * 1.8; x.beginPath();
-      for (let s = -10; s <= Lo + 10; s += 12){ const o = p + Math.sin(s * fr + ph) * amp + Math.sin(s * fr * 3.1 + ph) * amp * 0.3; if (vertical) (s < 0 ? x.moveTo(X + o, Y + s) : x.lineTo(X + o, Y + s)); else (s < 0 ? x.moveTo(X + s, Y + o) : x.lineTo(X + s, Y + o)); }
-      x.stroke();
-    }
-    for (let i = 0; i < Math.round(Lo * L / 90000); i++){ const kx = X + R() * w, ky = Y + R() * h, kr = 3 + R() * 6; x.strokeStyle = grain.replace('A', '0.22'); x.lineWidth = 1.2; for (let j = 0; j < 3; j++){ x.beginPath(); x.ellipse(kx, ky, kr * (1 + j * 0.7) * (vertical ? 0.6 : 1.8), kr * (1 + j * 0.7) * (vertical ? 1.8 : 0.6), 0, 0, 7); x.stroke(); } }
-    x.restore();
-  }
+  const rrPath = (x, X, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); x.beginPath(); x.moveTo(X + r, y); x.arcTo(X + w, y, X + w, y + h, r); x.arcTo(X + w, y + h, X, y + h, r); x.arcTo(X, y + h, X, y, r); x.arcTo(X, y, X + w, y, r); x.closePath(); };
   // ---- the shared Brain Break frame: title card, between-games card, end card (DOM) ----
   const CSS = `.bbov{position:absolute;left:0;top:0;right:0;bottom:0;display:none;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;background:radial-gradient(ellipse at 50% 45%,rgba(15,23,42,.28),rgba(15,23,42,.72));touch-action:none;z-index:5}
 .bbcard{position:relative;width:min(560px,100%);max-height:100%;overflow:auto;box-sizing:border-box;padding:18px 20px 18px;border-radius:30px;background:linear-gradient(180deg,rgba(30,41,59,.93),rgba(15,23,42,.95));border:1px solid rgba(255,255,255,.15);box-shadow:0 26px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14);color:#fff;text-align:center;font-family:${TF};display:flex;flex-direction:column;align-items:center;gap:10px;animation:bbUp .55s cubic-bezier(.2,1.25,.4,1) both;scrollbar-width:none}
@@ -68,7 +50,7 @@
     const btn = (cls, txt, fn) => { const b = mk('button', cls, txt); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
     let countRaf = 0;
     const open = () => { cancelAnimationFrame(countRaf); ov.innerHTML = ''; ov.style.display = 'flex'; const c = mk('div', 'bbcard'); ov.appendChild(c); return c; };
-    const seg = (g, onPaint) => {
+    const seg = g => {
       const wrap = mk('div', ''); wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:center';
       wrap.appendChild(mk('div', 'bblab', g.label)); const row = mk('div', 'bbseg');
       const bs = g.options.map(o => { const b = btn('', o.label, () => { g.value = o.value; paint(); if (g.onChange) g.onChange(o.value); }); row.appendChild(b); return [b, o.value]; });
@@ -93,14 +75,6 @@
         (o.groups || []).forEach(g => c.appendChild(seg(g)));
         c.appendChild(btn('bbplay', '▶ Play', o.onPlay));
       },
-      // between games: who won this one, the running score, Next
-      between(o){
-        const c = open();
-        c.appendChild(mk('div', 'bbicon', o.icon)); c.appendChild(mk('div', 'bbh', o.title));
-        if (o.vs){ const v = mk('div', 'bbvs'); o.vs.forEach((p, i) => { if (i) v.appendChild(mk('span', '', '–')); const s = mk('span', '', p.text); s.style.color = p.color || '#fff'; v.appendChild(s); }); c.appendChild(v); }
-        if (o.sub) c.appendChild(mk('div', 'bbsub', o.sub));
-        c.appendChild(btn('bbplay', o.btn || '▶ Next game', o.onGo));
-      },
       // end card: result, stars, score counting up, best, Play again
       end(o){
         const c = open(), rm = api.reducedMotion;
@@ -120,7 +94,6 @@
         if (o.menu) c.appendChild(btn('bb2nd', 'Change players', o.menu));
       },
       hide(){ cancelAnimationFrame(countRaf); ov.style.display = 'none'; ov.innerHTML = ''; },
-      isOpen: () => ov.style.display !== 'none',
       kill(){ cancelAnimationFrame(countRaf); }
     };
     return ui;
@@ -150,7 +123,6 @@
     const P = [], T = [], J = {P, T, sh:0, fl:0, hold:0, flCol:'#fff'};
     J.add = (o) => { if (P.length >= 150) P.shift(); P.push(Object.assign({t:0, life:0.8, vx:0, vy:0, g:0, r:3, kind:'spark', col:'#fde047', rot:0, vr:0, drag:0}, o)); };
     J.burst = (x, y, n, col, kind, spd, life, up) => { for (let i = 0; i < n; i++){ const a = Math.random() * 6.283, v = (spd || 200) * (0.35 + Math.random() * 0.65); J.add({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v - (up || 0), g:kind === 'chip' ? 700 : kind === 'dust' ? -20 : 120, r:kind === 'dust' ? rnd(4, 9) : kind === 'chip' ? rnd(3, 6) : rnd(1.5, 3.5), kind:kind || 'spark', col:Array.isArray(col) ? col[i % col.length] : col, life:(life || 0.8) * rnd(0.7, 1.2), vr:rnd(-12, 12), drag:kind === 'dust' ? 3 : 1}); } };
-    J.ring = (x, y, R, n, col, spd) => { for (let i = 0; i < n; i++){ const a = i / n * 6.283 + Math.random() * 0.4, v = (spd || 90) * rnd(0.6, 1.1); J.add({x:x + Math.cos(a) * R, y:y + Math.sin(a) * R * 0.5, vx:Math.cos(a) * v, vy:Math.sin(a) * v * 0.45, g:-30, r:rnd(3, 6), kind:'dust', col, life:rnd(0.35, 0.55), drag:4}); } };
     J.text = (s, x, y, o) => { T.push(Object.assign({s, x, y, x0:x, y0:y, t:0, life:1.3, size:30, col:'#fde047', tx:null, ty:null}, o || {})); };
     J.shake = a => { if (!api.reducedMotion) J.sh = Math.max(J.sh, a); };
     J.flash = (a, col) => { if (!api.reducedMotion){ J.fl = Math.max(J.fl, a); J.flCol = col || '#fff'; } };
@@ -188,45 +160,6 @@
     J.overlay = (x, W, H) => { if (J.fl > 0){ x.globalAlpha = clamp(J.fl, 0, 0.7); x.fillStyle = J.flCol; x.fillRect(-20, -20, W + 40, H + 40); x.globalAlpha = 1; } };
     return J;
   }
-  // three bouncing dots: the computer is thinking
-  function dots(x, X, Y, t, col){ for (let i = 0; i < 3; i++){ const b = Math.max(0, Math.sin(t * 7 - i * 0.7)); x.fillStyle = col || '#fff'; x.globalAlpha = 0.5 + b * 0.5; x.beginPath(); x.arc(X + i * 9, Y - b * 5, 3, 0, 7); x.fill(); } x.globalAlpha = 1; }
-  function kit(el, api){
-    const offs = [];
-    const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); offs.push(() => t.removeEventListener(ev, fn, o)); };
-    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
-    el.style.overflow = 'hidden'; el.style.userSelect = 'none'; el.style.webkitUserSelect = 'none';
-    const cv = document.createElement('canvas');
-    cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block;touch-action:none';
-    el.appendChild(cv);
-    const cx = cv.getContext('2d');
-    const k = {cv, cx, on, W:1, H:1, d:1, onResize:null, J:juice(api), RM:!!api.reducedMotion, now:0};
-    const size = () => {
-      const r = el.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
-      const W = Math.max(1, Math.round(r.width)), H = Math.max(1, Math.round(r.height));
-      if (W === k.W && H === k.H && cv.width === Math.round(W * d)) return;
-      k.W = W; k.H = H; k.d = d; cv.width = Math.round(W * d); cv.height = Math.round(H * d); cx.setTransform(d, 0, 0, d, 0, 0);
-      if (k.onResize) k.onResize();
-    };
-    on(window, 'resize', size); on(window, 'orientationchange', size);
-    let ro = null; if (window.ResizeObserver){ ro = new ResizeObserver(size); ro.observe(el); }
-    let raf = 0, last = 0, frameFn = null, dead = false;
-    const loop = t => { if (dead) return; raf = requestAnimationFrame(loop); let dt = last ? Math.min(0.05, (t - last) / 1000) : 1 / 60; last = t; k.now += dt;
-      if (k.J.hold > 0){ k.J.hold -= dt; dt = 0; }
-      if (frameFn) frameFn(dt); };
-    k.frame = f => { frameFn = f; };
-    raf = requestAnimationFrame(loop);
-    const tms = new Set();
-    k.after = (ms, fn) => { const id = setTimeout(() => { tms.delete(id); if (!dead) fn(); }, ms); tms.add(id); return id; };
-    k.clearTimers = () => { tms.forEach(clearTimeout); tms.clear(); };
-    k.pt = e => { const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
-    k.ui = bbUI(el, api);
-    k.hideMenu = () => k.ui.hide(); k.menuOpen = () => k.ui.isOpen();
-    k.rr = (x, y, w, h, r) => rrPath(cx, x, y, w, h, r);
-    k.pill = (label, value, X, y, align, dot, size, extra) => pill(cx, X, y, label, value, align, dot, size, extra);
-    k.cleanup = () => { dead = true; cancelAnimationFrame(raf); frameFn = null; k.clearTimers(); k.ui.kill(); offs.forEach(f => f()); offs.length = 0; if (ro) ro.disconnect(); el.innerHTML = ''; };
-    size();
-    return k;
-  }
   // Jousting: two knights charge down the tilt fence. Hold to gallop faster (more power, wobblier aim),
   // and slide your finger up or down (or tap a target) to aim high, middle or low. Your shield covers
   // the height you aim at, so aim where the other knight is NOT. 1 player vs the computer, or 2 players.
@@ -235,7 +168,7 @@
   window.BreakGames.joust = {
     start(el, api){
       const RM = !!api.reducedMotion;
-      const LW = 1000, LH = 700;
+      const LW = 1000;
       const BASE = [430, 565];                       // ground line (hooves) of each lane: left rides behind the fence
       const ZONE = [-160, -124, -92];                // high (head), mid (shield), low (body), from the hooves
       const ZNAME = ['High', 'Middle', 'Low'];
@@ -280,7 +213,6 @@
       const K = [mkK(0), mkK(1)];
       const ai = {target: 0.5, decided: false};
       const ptrs = new Map();                        // pointerId -> side
-      el._jo = () => ({mode, phase, score: score.slice(), pass, players, K: K.map(k => ({x: k.x, aim: k.aim, sp: k.sp, on: k.on})), targets: [0, 1].map(s => [0, 1, 2].map(z => tgt(s, z)))});
 
       // ---- start / end screens (the shared Brain Break cards) ----
       const menu = () => {
@@ -299,7 +231,7 @@
         for (let s = 0; s < 2; s++) { const keep = K[s].aim; K[s] = mkK(s); K[s].aim = keep; }
         ai.decided = false; ai.target = level === 'easy' ? 0.3 + Math.random()*0.32 : 0.45 + Math.random()*0.4;
         if (players === 1) K[1].aim = Math.floor(Math.random()*3);
-        for (const [id, s] of ptrs) K[s].hold++;
+        for (const s of ptrs.values()) K[s].hold++;
         J.text(`Pass ${pass} of ${PASSES}`, LW/2, 255, {size: 44, col: '#ffffff', life: 1.6, pill: true});
       };
       const finish = winner => {
@@ -398,7 +330,6 @@
           }
         }
         if (hits) { J.pause(unhorsed >= 0 ? 0.16 : 0.08); J.shake(unhorsed >= 0 ? 14 : 7); J.flash(unhorsed >= 0 ? 0.55 : 0.3, '#fff8e1'); }
-        el.dataset.score = score.join('-');
         if (unhorsed >= 0) { endWhy = (players === 1 ? (unhorsed ? 'You knocked the computer off' : 'You were knocked off') : `${unhorsed ? 'Red' : 'Blue'} knight knocked off`) + ` in pass ${pass}`; later(() => finish(1 - unhorsed), 2600); return; }
         const done = score[0] >= WIN_PTS || score[1] >= WIN_PTS || pass >= PASSES;
         later(() => {
@@ -453,11 +384,6 @@
       };
 
       // ---- drawing ----
-      const text = (s, x, y, size, color, align) => {
-        cx.font = `800 ${size}px ${HF}`; cx.textAlign = align || 'center'; cx.textBaseline = 'middle';
-        cx.lineWidth = Math.max(3, size*0.16); cx.strokeStyle = 'rgba(15,23,42,.8)'; cx.lineJoin = 'round'; cx.strokeText(s, x, y);
-        cx.fillStyle = color; cx.fillText(s, x, y);
-      };
       // everything that never moves is painted once per size into bgC (behind the near knight) and fenceC (the tilt)
       function buildScene(){
         let x; [bgC, x] = mkCanvas(W, H, D);
@@ -599,9 +525,9 @@
         const T = TEAM[k.side];
         cx.fillStyle = '#8e97a2'; cx.fillRect(-8, -6, 14, 30);
         const g = cx.createLinearGradient(-14, 0, 14, 0); g.addColorStop(0, '#e2e8ee'); g.addColorStop(0.5, '#b8c0c8'); g.addColorStop(1, '#7d8792');
-        cx.fillStyle = g; cx.beginPath(); cx.roundRect(-14, -54, 28, 52, 8); cx.fill();
+        cx.fillStyle = g; rrPath(cx, -14, -54, 28, 52, 8); cx.fill();   // rrPath, not roundRect: Safari before 16 has none, and every frame threw
         cx.fillStyle = T.c; cx.fillRect(-14, -34, 28, 12); cx.fillStyle = '#f2c94c'; cx.fillRect(-14, -34, 28, 2);
-        cx.fillStyle = g; cx.beginPath(); cx.roundRect(-13, -84, 26, 30, 10); cx.fill();
+        cx.fillStyle = g; rrPath(cx, -13, -84, 26, 30, 10); cx.fill();
         cx.fillStyle = 'rgba(255,255,255,.7)'; cx.fillRect(-8, -81, 4, 18);
         cx.fillStyle = '#2a2f36'; cx.fillRect(2, -72, 11, 4);
         cx.strokeStyle = T.c; cx.lineWidth = 7; cx.lineCap = 'round';
@@ -734,7 +660,7 @@
         window.removeEventListener('resize', size); if (ro) ro.disconnect();
         cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move);
         cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
-        delete el._jo; el.innerHTML = '';
+        el.innerHTML = '';
       };
     }
   };

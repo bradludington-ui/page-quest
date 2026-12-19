@@ -255,7 +255,6 @@
       const layout = () => { MID = k.W / 2; F_ = Math.min(k.H * 1.3, k.W * 1.05); HOR = Math.max(k.H * 0.2, k.H * 0.93 - CAM_H * F_ / TABLE_NEAR); for (const key in sprites) delete sprites[key]; drawStatic(); };
       const P = (x, h, z) => ({x: MID + x * F_ / z, y: HOR + (CAM_H - h) * F_ / z, s: F_ / z});
       let bottles = [], rings = [], pops = [], cur = null, left = 10, score = 0, state = 'menu', tossN = 0, hint = 0, goldTimer = 0, streak = 0, bulbT = 0;
-      el.__rings = () => ({state, left, score, cur: cur ? P(cur.x, cur.h, cur.z) : null, gold: (bottles.find(b => b.gold) || {}).x, H: k.H, W: k.W});
 
       // ---------- the cached booth ----------
       let bulbs = [], signL = 0;
@@ -402,11 +401,12 @@
           lines: [`🎯 ${ringers} ringer${ringers === 1 ? '' : 's'} out of 10`], onPlay: begin}));
       }
       // --- input: flick from the bottom of the screen ---
-      const fl = flickTracker(); let dragging = false;
-      k.on(k.cv, 'pointerdown', e => { if (state !== 'play' || !cur || cur.state !== 'hand') return; dragging = true; try { k.cv.setPointerCapture(e.pointerId); } catch(_){} fl.reset(k.pt(e)); });
-      k.on(k.cv, 'pointermove', e => { if (!dragging) return; const p = k.pt(e); fl.add(p); cur.x = clamp((p.x - MID) / (F_ / HAND_Z), -0.7, 0.7); });
+      // One finger tosses. A second finger's tap ended the first finger's aim, and that finger's flick was then ignored.
+      const fl = flickTracker(); let dragging = false, dragId = null;
+      k.on(k.cv, 'pointerdown', e => { if (dragging || state !== 'play' || !cur || cur.state !== 'hand') return; dragging = true; dragId = e.pointerId; try { k.cv.setPointerCapture(e.pointerId); } catch(_){} fl.reset(k.pt(e)); });
+      k.on(k.cv, 'pointermove', e => { if (!dragging || e.pointerId !== dragId) return; const p = k.pt(e); fl.add(p); cur.x = clamp((p.x - MID) / (F_ / HAND_Z), -0.7, 0.7); });
       const up = e => {
-        if (!dragging) return; dragging = false; fl.add(k.pt(e));
+        if (!dragging || e.pointerId !== dragId) return; dragging = false; fl.add(k.pt(e));
         const v = fl.vel(), spd = -v.vy / k.H;
         if (spd < 0.6 || v.dist < 25){ hint = 2.5; return; }
         const vz = clamp(0.4 + spd * 1.65, 1.6, 8.5), ratio = clamp(v.vx / -v.vy, -1.2, 1.2);
@@ -414,7 +414,8 @@
         const p = P(cur.x, cur.h, cur.z); F.burst(p.x, p.y, {n: 8, color: ['#ffffff', cur.col], speed: 160, life: 0.35, size: 3, kind: 'spark', glow: true});
         rings.push(cur); cur = null;
       };
-      k.on(k.cv, 'pointerup', up); k.on(k.cv, 'pointercancel', up);
+      // a touch the iPad cancels (an alert, a swipe from the edge) leaves the ring in the hand; it used to be tossed, using up one of the ten
+      k.on(k.cv, 'pointerup', up); k.on(k.cv, 'pointercancel', e => { if (dragging && e.pointerId === dragId) dragging = false; });
       function pop(txt, x, h, z, col){ pops.push({txt, x, h, z, t:0, col}); }
       function settle(r, msg, col){ if (r.state === 'fly') r.state = 'down'; if (msg) pop(msg, r.x, Math.max(r.h, 0.3), r.z, col); k.after(650, () => { if (state !== 'play') return; if (left <= 0){ finish(); return; } if (++goldTimer >= 3){ goldTimer = 0; moveGold(); } newRing(); }); }
       function update(dt){
@@ -535,7 +536,7 @@
       k.onResize = layout; k.size();
       k.frame(dt => { if (state === 'play' || state === 'end') update(dt); else { F.tick(dt); bulbT += dt; } draw(); });
       makeBottles(); startScreen();
-      return () => { k.cleanup(); F.cleanup(); delete el.__rings; el.innerHTML = ''; };
+      return () => { k.cleanup(); F.cleanup(); el.innerHTML = ''; };
     }
   };
 })();

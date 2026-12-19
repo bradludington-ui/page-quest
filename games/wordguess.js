@@ -45,9 +45,9 @@
 "ocean|a huge body of salt water|Whales swim in the ocean.",
 "storm|bad weather with strong wind, rain or snow|The storm knocked down a branch.",
 "sunny|bright with lots of sunshine|It was a sunny day at the park.",
-"rainy|wet, with rain falling|We played board games on a rainy day.",
-"windy|with lots of wind blowing|It was too windy to fly the kite.",
-"snowy|covered with snow|The snowy hill was perfect for sledding.",
+"rainy|wet, with drops falling from the clouds|We played board games on a rainy day.",
+"windy|with strong air blowing hard|It was too windy to fly the kite.",
+"snowy|covered with soft white winter flakes|The snowy hill was perfect for sledding.",
 "tiger|a big wild cat with orange and black stripes|The tiger rested in the shade.",
 "zebra|a horse-like animal with black and white stripes|The zebra drank from the pond.",
 "camel|a desert animal with a hump on its back|The camel walked across the sand.",
@@ -55,11 +55,11 @@
 "goose|a large bird with a long neck that honks|A goose honked at us by the lake.",
 "eagle|a large bird with sharp eyes|The eagle soared high above the trees.",
 "whale|a huge animal that lives in the ocean|We saw a whale splash its tail.",
-"shark|a big fish with sharp teeth|The shark swam past the glass.",
+"shark|a big ocean fish with rows of pointed teeth|The shark swam past the glass.",
 "snake|a long animal with no legs that slithers|The snake hid under a rock.",
 "puppy|a baby dog|The puppy chased its own tail.",
 "bunny|a rabbit, often a young one|The bunny hopped into the garden.",
-"chick|a baby bird, often a baby chicken|The fluffy chick peeped for its mom.",
+"chick|a baby bird that has just hatched|The fluffy chick peeped for its mom.",
 "skunk|a black and white animal that sprays a stinky smell|The skunk waddled across the yard.",
 "otter|a furry animal that swims and floats on its back|The otter cracked a shell on its belly.",
 "panda|a black and white bear that eats bamboo|The panda munched on bamboo all day.",
@@ -92,7 +92,7 @@
 "angry|feeling very mad|The cat looked angry when it got wet.",
 "proud|pleased about something done well|I felt proud of my drawing.",
 "sweet|tasting like sugar|The strawberries were very sweet.",
-"salty|tasting like salt|The popcorn was warm and salty.",
+"salty|tasting like the sea, or like chips and pretzels|The popcorn was warm and salty.",
 "fresh|new, and not old or spoiled|We bought fresh eggs at the farm.",
 "clean|not dirty|My room is clean and tidy.",
 "dirty|covered with mud or dust|My boots got dirty in the mud.",
@@ -117,11 +117,11 @@
 "block|a solid piece of wood or plastic to build with|He stacked one block on top of another.",
 "build|to make something by putting parts together|Let's build a fort with pillows.",
 "climb|to go up using your hands and feet|We like to climb the jungle gym.",
-"throw|to send something through the air with your arm|Throw the ball to me!",
+"throw|to toss something with your arm|Throw the ball to me!",
 "catch|to grab something that is moving|Can you catch the frisbee?",
 "swing|a seat that moves back and forth on ropes or chains|I went high on the swing.",
 "slide|to move smoothly along a surface|We slide down the hill on a sled.",
-"skate|to glide on skates|We skate on the frozen pond.",
+"skate|to glide over ice on blades, or on wheels|We skate on the frozen pond.",
 "float|to stay on top of water|The leaf will float on the pond.",
 "sport|a game like soccer or basketball|Soccer is my favorite sport.",
 "field|an open area of land, often grassy|The cows ate grass in the field.",
@@ -174,7 +174,7 @@
 "towel|a cloth for drying yourself|Wrap up in a towel after your bath.",
 "quilt|a warm blanket made of stitched pieces of cloth|Grandma made this quilt by hand.",
 "nurse|a person who cares for sick people|The nurse checked my temperature.",
-"baker|a person who bakes bread and cakes|The baker made a giant cake.",
+"baker|a person whose job is making bread and cakes|The baker made a giant cake.",
 "pilot|a person who flies an airplane|The pilot waved from the cockpit.",
 "coach|a person who trains a team|Our coach taught us to dribble.",
 "clown|a funny performer at a circus|The clown juggled five balls.",
@@ -192,7 +192,7 @@
 "sound|something you hear|I heard a funny sound outside.",
 "voice|the sound you make when you speak or sing|She has a lovely singing voice.",
 "shout|to yell in a loud voice|Don't shout in the hallway.",
-"plane|an airplane, a machine that flies|The plane flew above the clouds.",
+"plane|a machine with wings that flies people through the sky|The plane flew above the clouds.",
 "wagon|a cart with four wheels that you pull|We pulled the pumpkins in a wagon.",
 "robot|a machine that can do jobs by itself|The robot cleaned the floor.",
 "teddy|a soft stuffed toy bear|I hug my teddy at night.",
@@ -204,7 +204,7 @@
 "squid|a sea animal with ten arms|The squid squirted ink and swam away.",
 "chalk|a soft stick for writing on a board or sidewalk|We drew a hopscotch game with chalk.",
 "erase|to rub out or remove marks|Erase the board when you are done.",
-"board|a flat piece of wood, or a game board|Set up the board for our game.",
+"board|a flat piece of wood, or what you play chess on|Set up the board for our game.",
 "ruler|a straight strip for measuring length|Use a ruler to draw a straight line.",
 "sweep|to clean a floor with a broom|I help sweep the kitchen floor.",
 "broom|a brush with a long handle for sweeping|The broom is in the closet.",
@@ -463,7 +463,7 @@
 'blimp blind blink bliss bloat blobs blond blown blues bluff blunt blurb blurt blush boats bones bongo books ' +
 'boost booth boots bored borne bossy bough bound bowls boxed boxer boxes brace braid brain brake brand brash ' +
 'brass bravo brawl brawn break breed briar brick bride brief bring brink briny broad broil broke brood brook ' +
-'broth brute buddy budge buggy bugle built bulbs bulge bulky bumpy bunch burly burnt burst buxom buyer bytes ' +
+'broth brute buddy budge buggy bugle built bulbs bulge bulky bumpy bunch burly burnt burst buyer bytes ' +
 'cabby cable cacao cache cadet cagey cakes calls calms cameo camps canny canon caper caput carat cards cared ' +
 'carol carry carts carve cases cater catty caulk cause caves cello cents chafe chaff chain champ chant chaos ' +
 'charm chase chasm cheap cheat check cheek chess chest chewy chief child chili chill chime chimp chips chirp ' +
@@ -517,7 +517,7 @@
 'peels penal penne penny peony perch perky pesky petal petty phony photo picks picky piece piety piggy pilaf ' +
 'pinch pines piney pinky pinto pints pious piper pipes pique pithy pivot pixel pixie place plaid plait plank ' +
 'plans plays plaza pleat plier plots plows pluck plumb plump plums plush poems poets point poked poker poles ' +
-'polka polyp ponds pooch pools poppy posed poses posse posts pouty power prank prawn press price prick pride ' +
+'polka polyp ponds pooch pools poppy posed poses posse posts pouty power prank prawn press price pride ' +
 'prime primo primp print prior privy prize prone prong props prose prove prowl proxy prude prune pudgy puffy ' +
 'pulpy pulse pumps punch pupal pupil puree purer purge purse pushy putty quack quaff quake qualm quart quash ' +
 'quell queue quick quill quirk quite quota quote rabbi rabid racer races radii rafts rails raise rajah rally ' +
@@ -536,7 +536,7 @@
 'slush slyly smack smash smear smelt smirk smite smock smoke smoky snaps snare sneak sneer snide sniff snoop ' +
 'snore snort snout soapy sober socks sofas soggy songs sooty sorts souls soups spade spasm spate spawn speak ' +
 'spear speck speed spend spent spicy spied spiel spike spiky spill spilt spins spiny spite splat split spoil ' +
-'spoke spoof spore spots spout spray spree sprig spunk spurt squat squib stack staff staid stain stair stake ' +
+'spoke spoof spore spots spout spray spree sprig spurt squat squib stack staff staid stain stair stake ' +
 'stale stalk stall stand stank stare stark stars start stash state stays stead steak steal steam steed steel ' +
 'stein stems steps stiff still stilt sting stink stint stirs stock stoic stoke stomp stony stood stool stoop ' +
 'stops stork stout stove strap straw strew strip strum strut stuck studs study stuff stump stung stunk stunt ' +
@@ -557,7 +557,13 @@
 'whose widen wider widow width wight wimpy wince winch winds wings winks wiped wiper wired wires wiser wispy ' +
 'witch wives woken woman women woods woody wooer wooly woozy words wordy works worms worry worse worst worth ' +
 'would wrack wrath wreak wreck wrist wrong wrote wrung wryly yacht yards yarns yawns yearn years yells yodel ' +
-'young yours youth yummy zeros zippy zonal zones ');
+'young yours youth yummy zeros zippy zonal zones ' +
+// Everyday plurals and -s words a child types, which were refused with "Not in my word list" before Dec 2026.
+'acres anger areas arose ashes backs baked bases bells bends blows bonds bowed burns buses cells comes cools costs ' +
+'crept cries deeds dimes doggy doubt dwelt falls fears fired firms gases gates gazed germs hears hides hired hoofs ' +
+'homes loses marks means melts miles mines mommy moons noses nouns older piles piled ports pulls raced rains reads ' +
+'rides rings rises roofs rooms sings skins skips soils swung tasks taxes tells tides tires units urged veins votes ' +
+'wears wound ');
   const parse = list => list.map(s => { const [w, m, x] = s.split('|'); return {w, m, x}; });
   let ALLOWED = null; // built once, on first start
   function allowed(){
@@ -656,7 +662,7 @@
 .wg-kb{flex:0 0 auto;display:flex;flex-direction:column;gap:6px;align-items:center}
 .wg-kr{display:flex;gap:5px;width:100%;max-width:640px;justify-content:center}
 .wg-key{position:relative;flex:1 1 0;max-width:58px;min-width:0;height:var(--kh);min-height:44px;padding:0;border-radius:8px;border:1px solid rgba(0,0,0,.18);background:#fbf5e9;color:#262430;font:800 calc(var(--kh)*.42)/1 ${HF};text-transform:uppercase;box-shadow:0 3px 0 rgba(0,0,0,.3)}
-.wg-key:active,.wg-key.wg-down{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.wg-key:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
 .wg-key.wg-wide{flex:1.6 1 0;max-width:96px;font-size:calc(var(--kh)*.3)}
 .wg-key.wg-s2{background:${good};color:${goodInk}}
 .wg-key.wg-s1{background:${sun};color:${sunInk}}
@@ -836,6 +842,9 @@
         const won = g === secret.w, lost = !won && guesses.length >= TRIES;
         if (won || lost) over = true;
         saveCur();
+        // The case is recorded the moment it is decided. It was recorded only once the tiles had turned (1.4 s later), so a
+        // child who left in that time lost a solved case, and a lost case left the streak running.
+        const res = over ? finish(won) : null;
         busy = true;
         const step = RM ? 0 : 230;
         for (let c = 0; c < LEN; c++){
@@ -847,7 +856,7 @@
         after(LEN * step + 240, () => {
           tiles[r].forEach(t => t.classList.remove('wg-flip'));
           markKeys(g, sc); paintKeys(); busy = false;
-          if (won) win(r); else if (lost) lose(); else { paintTop(); showDefaultNote(); if (grade5 && guesses.length === 4 && !clueUsed) flash('🔍 A clue is ready if you want one!'); }
+          if (won) win(r, res); else if (lost) lose(res); else { paintTop(); showDefaultNote(); if (grade5 && guesses.length === 4 && !clueUsed) flash('🔍 A clue is ready if you want one!'); }
         });
       }
 
@@ -859,19 +868,18 @@
         store.set('stats', stats); store.set('cur', null);
         let res = null;
         // score = cases solved so far (higher is better). A first-ever case that was not solved is not saved, so a loss never sets a "best".
-        if (won || api.best != null) res = api.saveScore(stats.solved);
+        // Saved with the host's confetti held back: a new best is celebrated when the tiles have turned, in win().
+        if (won || api.best != null){ const w = window, orig = w.confetti; try { w.confetti = () => {}; res = api.saveScore(stats.solved); } finally { w.confetti = orig; } }
         return res;
       }
-      function win(r){
-        const res = finish(true);
+      function win(r, res){
         if (!RM){ tiles[r].forEach((t, i) => after(i * 90, () => { t.classList.remove('wg-hop'); void t.offsetWidth; t.classList.add('wg-hop'); })); }
-        // the shell already throws confetti for a new best; add our own only when it did not
-        if (!RM && !(res && res.isBest)) api.confetti && api.confetti(50);
+        // a new best gets the shell's confetti, held back when the case was saved; any other win gets ours
+        if (res && res.isBest) api.confetti && api.confetti(60); else if (!RM) api.confetti && api.confetti(50);
         note.classList.remove('wg-warn'); note.textContent = ['Brilliant!', 'Amazing!', 'Great detective work!', 'Nice work!', 'Got it!', 'Phew, just in time!'][guesses.length - 1];
         after(RM ? 300 : 1100, () => endCard(true, res));
       }
-      function lose(){
-        const res = finish(false);
+      function lose(res){
         note.classList.remove('wg-warn'); note.textContent = 'Out of guesses…';
         after(RM ? 300 : 900, () => endCard(false, res));
       }
@@ -894,10 +902,11 @@
         bits.push('Cases solved: ' + stats.solved + (stats.streak > 1 ? ' · Streak: ' + stats.streak : ''));
         bits.forEach(b => card.appendChild(mk('div', 'wg-sub', b)));
         if (won && res && res.isBest && stats.solved > 1) card.appendChild(mk('div', 'wg-sub', '🏆 Most cases solved ever!')).style.color = good;
-        const next = mk('button', 'wg-big', 'Next case'); next.type = 'button'; next.dataset.act = 'next';
-        on(next, 'click', () => newCase());
+        const next = mk('button', 'wg-big', 'Next case'); next.type = 'button';
+        // plain listeners: the buttons go with the card (through on() every card was kept until the game closed)
+        next.addEventListener('click', () => newCase());
         const sb = mk('button', 'wg-small', '📊 My detective stats'); sb.type = 'button';
-        on(sb, 'click', () => statsCard(true));
+        sb.addEventListener('click', () => statsCard(true));
         card.append(next, sb);
         showOv(card, 'end');
       }
@@ -913,7 +922,7 @@
         card.appendChild(dist);
         if (stats.clues) card.appendChild(mk('div', 'wg-sub', 'Solved with a clue: ' + stats.clues));
         const close = mk('button', fromEnd ? 'wg-big' : 'wg-small', fromEnd ? 'Next case' : 'Back to the case'); close.type = 'button';
-        on(close, 'click', () => fromEnd ? newCase() : hideOv());
+        close.addEventListener('click', () => fromEnd ? newCase() : hideOv());
         card.appendChild(close);
         showOv(card, fromEnd ? 'end' : 'stats');
       }
@@ -939,10 +948,6 @@
         else if (/^[a-zA-Z]$/.test(k)) press(k.toLowerCase());
       });
 
-      // test hook (read-only peek for automated tests)
-      const hook = {get secret(){ return secret && secret.w; }, get guesses(){ return guesses.slice(); }, get over(){ return over; }, get busy(){ return busy; }, get stats(){ return JSON.parse(JSON.stringify(stats)); }, score:scoreGuess, has:w => WORDS.has(w), lists:{g3:G3.length, g5:G5.length, words:WORDS.size}};
-      window.__wg = hook;
-
       if (!resume()) newCase();
       after(0, fit);
 
@@ -951,7 +956,6 @@
         timers.forEach(clearTimeout); timers.clear();
         offs.forEach(f => f()); offs.length = 0;
         if (ro) ro.disconnect();
-        if (window.__wg === hook) delete window.__wg;
         el.innerHTML = '';
       };
     }

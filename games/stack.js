@@ -100,7 +100,7 @@
     return F;
   }
   // rounded-rect path
-  function bbRR(cx, x, y, w, h, r){ r = Math.min(r, w / 2, h / 2); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
+  function bbRR(cx, x, y, w, h, r){ r = Math.max(0, Math.min(r, w / 2, h / 2)); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
   // glass HUD pill: small label over a big Baloo number. Returns {x,y,w,h} (for fly-to targets). bump 0..1 scales it up briefly.
   function bbPill(cx, x, y, label, value, o){
     o = o || {}; const h = o.h || 50, align = o.align || 'left', bump = o.bump || 0;
@@ -187,7 +187,6 @@
         mode: 'start', tower: [], cur: null, dir: 1, speed: 120, cam: 0, camT: 0,
         bits: [], streak: 0, score: 0, over: 0, falling: null, time: 0, perfects: 0, land: null, hudBump: 0, shown: 0
       };
-      el.__stack = g; // read-only peek for automated tests
       const range = () => Math.min(W/s/2 - 8, 250);
       const groundY = () => H - Math.max(54, H*0.1);
       const sy = u => groundY() - (u - g.cam)*s;          // world height -> screen y
@@ -341,8 +340,7 @@
 
       function finish(){
         g.mode = 'end';
-        const res = api.saveScore(g.score);
-        if (res.isBest && g.score > 0) api.confetti(60);
+        const res = api.saveScore(g.score);   // the app throws the confetti for a new best (this added a second lot)
         UI.end({emoji: g.score >= 30 ? '🚀' : g.score >= 15 ? '🏙️' : '🧱', title: g.score >= 30 ? 'Into space!' : g.score >= 15 ? 'Sky high!' : 'Tower down!',
           score: g.score, unit: g.score === 1 ? 'floor high' : 'floors high', res, stars: [8, 18, 30],
           extra: [g.perfects ? `✨ ${g.perfects} perfect drop${g.perfects === 1 ? '' : 's'}` : ''], onAgain: newRound});
@@ -479,12 +477,13 @@
         if (!alive) return;
         let dt = Math.min(0.05, last ? (t - last)/1000 : 0.016); last = t;
         if (J.pause > 0){ J.pause -= dt; dt = 0; }
-        step(dt); draw(); raf = requestAnimationFrame(frame);
+        raf = requestAnimationFrame(frame); // the next frame is asked for first, so one bad frame cannot stop the game for good
+        step(dt); draw();
       };
       startScreen();
       raf = requestAnimationFrame(frame);
 
-      return () => { alive = false; cancelAnimationFrame(raf); UI.destroy(); window.removeEventListener('resize', size); if (ro) ro.disconnect(); cv.removeEventListener('pointerdown', down); el.innerHTML = ''; delete el.__stack; };
+      return () => { alive = false; cancelAnimationFrame(raf); UI.destroy(); window.removeEventListener('resize', size); if (ro) ro.disconnect(); cv.removeEventListener('pointerdown', down); el.innerHTML = ''; };
     }
   };
 })();

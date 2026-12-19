@@ -51,7 +51,7 @@
       const card = html => { ui.innerHTML = `<div style="pointer-events:auto;background:${C.panel};color:${C.ink};border:2px solid ${C.line};border-radius:24px;padding:24px 30px;max-width:86%;text-align:center;font-family:Lexend,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:12px;align-items:center">${html}</div>`; };
       const onUi = e => { const b = e.target.closest('[data-b]'); if (!b) return; e.preventDefault(); begin(); };
       ui.addEventListener('click', onUi);
-      const setPhase = p => { phase = p; el.dataset.phase = p; };
+      const setPhase = p => { phase = p; };
       const menu = () => {
         mode = 'menu'; setPhase('menu');
         card(`<div style="font-size:54px;line-height:1">⚾</div><div style="font:800 32px 'Baloo 2',sans-serif">Baseball</div>
@@ -60,7 +60,7 @@
       };
       const begin = () => {
         ui.innerHTML = ''; mode = 'play'; pitch = 0; points = 0; hrs = 0; streak = 0; bestStreak = 0; results = []; track.length = 0;
-        el.dataset.points = 0; resetPitch();
+        resetPitch();
       };
       const finish = () => {
         mode = 'over'; setPhase('over');
@@ -87,8 +87,6 @@
         path = {xe: rnd(-0.28, 0.28), he: rnd(0.6, 1.1), arc: type === 'cb' ? 0.75 : type === 'ch' ? 0.4 : 0.22,
           brk: type === 'cb' ? (Math.random() < 0.5 ? -1 : 1)*0.9 : 0,
           mph: type === 'fb' ? fb : type === 'cb' ? fb - 13 - Math.round(rnd(0, 3)) : fb - 17 - Math.round(rnd(0, 3))};
-        el.dataset.ideal = Math.round(1000*T*(REL_D - HIT_D)/REL_D);
-        el.dataset.type = type;
         setPhase('windup');
       };
 
@@ -140,7 +138,6 @@
         const got = PTS[o] + bonus;
         results.push({o, got}); points += got; if (o === 'hr') hrs++;
         if (track.length && track[track.length - 1].o == null) track[track.length - 1].o = o;
-        el.dataset.points = points; el.dataset.last = o; el.dataset.streak = streak;
         say(NAMES[o], o === 'hr' ? '#ffe14d' : o === 'strike' ? '#ffb0b0' : o === 'foul' ? '#ffffff' : '#9ff0b0', o === 'hr' ? 2.1 : 1.6);
         boardMsg = {o, t: 0};
         if (got) popup = {text: '+' + PTS[o] + (bonus ? ' +1🔥' : ''), t: 0};
@@ -529,9 +526,9 @@
         if (flash > 0) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = `rgba(255,255,240,${(flash*1.6).toFixed(3)})`; cx.fillRect(0, 0, cv.width, cv.height); }
       };
       const frame = now => {
+        raf = requestAnimationFrame(frame); // the next frame is asked for first, so one bad frame cannot stop the game for good
         const dt = Math.min(0.033, (now - (last || now))/1000); last = now;
         update(dt); draw(now);
-        raf = requestAnimationFrame(frame);
       };
       menu();
       raf = requestAnimationFrame(frame);

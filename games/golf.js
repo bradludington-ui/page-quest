@@ -105,7 +105,7 @@
       anim = requestAnimationFrame(tick);
     };
     // ---- canvas helpers ----
-    K.rr = (cx, x, y, w, h, r) => { r = Math.min(r, w/2, h/2); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); };
+    K.rr = (cx, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w/2, h/2)); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); };
     // glass HUD pill: label (small caps) over a big value. Returns {x, w, cx, cy} so pop-ups can fly to it.
     K.pill = (cx, x, y, label, value, op) => {
       op = op || {}; const h = op.h || 46, fs = op.fs || 24, ic = op.icon || '';
@@ -258,8 +258,7 @@
     const ball = {x:0, y:0, vx:0, vy:0, moving:false, sink:0, lx:0, ly:0};
     let strokes = 0, drag = null, popup = null, banner = null, doneT = 0, flash = [], inSand = false, wallCd = 0, strokeBump = 0;
     const trail = [];
-    const setPhase = p => { phase = p; el.dataset.phase = p; };
-    el._golfDbg = () => ({phase, bx:ball.x, by:ball.y, cx:hole ? hole.cup[0] : 0, cy:hole ? hole.cup[1] : 0, hole:hi, cur, strokes, ...L});
+    const setPhase = p => { phase = p; };
 
     function loadHole(i){
       hi = i; hole = HOLES[i]; segs = [];
@@ -278,7 +277,8 @@
     }
     function startGame(n){
       nP = n; players = [{name: api.name || 'You', av: api.avatar || '🙂', sc: []}];
-      if (n === 2) players.push({name:'Player 2', av:'🐼', sc: []});
+      // player 2 never wears the child's own avatar (a child who is the panda had two, and the summary shows avatars only)
+      if (n === 2) players.push({name:'Player 2', av:['🐼', '🐯', '🐸'].find(a => a !== api.avatar), sc: []});
       cur = 0; loadHole(0); startTurn(); K.hide(); K.clearFx();
     }
     function showPop(txt, col, dur, big){ popup = {txt, col: col || '#fff', t:0, dur: dur || 1.5, big: !!big}; }
@@ -425,7 +425,8 @@
     // ---- input: pull back and release ----
     const toW = e => ({x:(e.clientX - rect.left - L.ox)/L.sc, y:(e.clientY - rect.top - L.oy)/L.sc, px:e.clientX - rect.left, py:e.clientY - rect.top});
     function down(e){
-      if (phase !== 'aim') return;
+      // one finger pulls: a second finger (the waiting player's, in 2 players) took the pull over, and its lift putted
+      if (phase !== 'aim' || drag) return;
       rect = el.getBoundingClientRect(); const p = toW(e);
       const near = Math.hypot(p.px - (L.ox + ball.x*L.sc), p.py - (L.oy + ball.y*L.sc)) < 70;
       drag = {id:e.pointerId, near, sx:p.px, sy:p.py, px:p.px, py:p.py};
@@ -451,13 +452,15 @@
       setPhase('roll');
     }
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move);
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    // a touch the iPad cancels drops the pull: it putted, and counted a stroke
+    function cancel(e){ if (drag && e.pointerId === drag.id) drag = null; }
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', cancel);
 
     // ---- the cached layer: garden + this hole's course, painted once per hole and size ----
     const X = x => L.ox + x*L.sc, Y = y => L.oy + y*L.sc;
     const lay = document.createElement('canvas'), lx = lay.getContext('2d');
     const seeded = seed => () => (seed = (seed*16807) % 2147483647)/2147483647;
-    function rrp(g, x, y, w, h, r){ r = Math.min(r, w/2, h/2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+    function rrp(g, x, y, w, h, r){ r = Math.max(0, Math.min(r, w/2, h/2)); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
     function polyP(g, pg){ g.beginPath(); g.moveTo(X(pg[0][0]), Y(pg[0][1])); for (let i = 1; i < pg.length; i++) g.lineTo(X(pg[i][0]), Y(pg[i][1])); g.closePath(); }
     function paint(){
       lay.width = cv.width; lay.height = cv.height; const g = lx, s = L.sc, R = seeded(97 + hi*31);
@@ -747,9 +750,9 @@
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', size);
       cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move);
-      cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
+      cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', cancel);
       K.destroy();
-      delete el._golfDbg; el.innerHTML = '';
+      el.innerHTML = '';
     };
   }};
 })();

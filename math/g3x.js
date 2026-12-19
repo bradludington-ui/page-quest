@@ -22,10 +22,10 @@
     }
     return out;
   }
-  // number choices: answer + whole, non-negative distractors, padded to 4 with answer ± pads
+  // number choices: answer + whole, non-negative distractors, padded to 4 with answer ± pads (every caller passes pads)
   function nch(ans, ds, pads){
     const out = choices(fmt(ans), ds.filter(d => Number.isInteger(d) && d >= 0 && d !== ans).map(fmt));
-    for (const p of (pads || [10, 100, 1, 20])){
+    for (const p of pads){
       for (const v of [ans + p, ans - p]) if (out.length < 4 && v >= 0 && !out.includes(fmt(v))) out.push(fmt(v));
     }
     return out;
@@ -96,8 +96,21 @@
   function s3(a, b, c){ return [`Add the first two: ${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}.`, `Now add the third: ${fmt(a + b)} + ${fmt(c)} = ${fmt(a + b + c)}.`, `The total is ${fmt(a + b + c)}.`]; }
   const H3 = 'Add two numbers first, then add the third. Look for ones digits that make 10!';
   const ex3 = (a, b, c) => `${fmt(a)} + ${fmt(b)} + ${fmt(c)}`;
-  function add3Word(qf, unit, clue){
-    return (R, lvl) => { const [a, b, c] = tri(R, lvl), [A, B, C] = nms(R, 3), t = a + b + c;
+  // column steps for three numbers, carried all the way (a column of three can carry 2). The column type used to show the
+  // ones column and then switch to adding two at a time, so the ones' carry was never shown.
+  function add3Steps(a, b, c){
+    const ds = [a, b, c].map(digitsOf), n = Math.max(...ds.map(d => d.length)), steps = []; let carry = 0;
+    for (let i = 0; i < n; i++){
+      const xs = ds.map(d => d[i] || 0), s = xs[0] + xs[1] + xs[2] + carry, sum = `${xs.join(' + ')}${carry ? ` + ${carry} (carried)` : ''} = ${s}`;
+      steps.push(s >= 10 && i < n - 1 ? `${PLACE_CAP[i]}: ${sum}. Write ${s % 10}, carry ${Math.floor(s / 10)} to the ${PLACE[i + 1]}.` : `${PLACE_CAP[i]}: ${sum}.`);
+      carry = Math.floor(s / 10);
+    }
+    return steps;
+  }
+  // a triangle's sides: the longest is shorter than the other two together (21, 44 and 16 cm cannot make a triangle)
+  function triSides(R, lvl){ let s, g = 0; do { s = tri(R, lvl); } while (2 * Math.max(...s) >= s[0] + s[1] + s[2] && g++ < 60); return s; }
+  function add3Word(qf, unit, clue, draw){
+    return (R, lvl) => { const [a, b, c] = (draw || tri)(R, lvl), [A, B, C] = nms(R, 3), t = a + b + c;
       return num(qf(a, b, c, A, B, C), t, `${clue} Add all three numbers.`, [`${clue}`, ...s3(a, b, c)], unit ? { unit } : {}); };
   }
   const ADD3 = [
@@ -105,21 +118,23 @@
     (R, lvl) => { const [a, b, c] = tri(R, lvl); return num(`Find the sum of ${fmt(a)}, ${fmt(b)}, and ${fmt(c)}.`, a + b + c, '"Sum" means add. Add two, then add the third.', s3(a, b, c)); },
     (R, lvl) => { const [a, b, c] = tri(R, lvl), t = a + b + c;
       return num(`Stack ${fmt(a)}, ${fmt(b)}, and ${fmt(c)} in a column, lining up the places. What is the sum?`, t, 'Ones under ones, tens under tens. Add the ones column first and carry if you need to.',
-        [`Line up the ones, tens${lvl === 3 ? ' and hundreds' : ''}.`, `Ones: ${a % 10} + ${b % 10} + ${c % 10} = ${a % 10 + b % 10 + c % 10}.`, ...s3(a, b, c).slice(0, 2), `The sum is ${fmt(t)}.`]); },
+        [`Line up the ${String(Math.max(a, b, c)).length === 3 ? 'ones, tens and hundreds' : 'ones and tens'}.`, ...add3Steps(a, b, c), `The sum is ${fmt(t)}.`]); },
     (R, lvl) => { const o = R.int(1, 9), top = lvl === 1 ? 4 : 9, hun = () => lvl === 3 ? R.int(1, 4) * 100 : 0;
       const a = hun() + R.int(1, top) * 10 + o, cc = hun() + R.int(1, top) * 10 + (10 - o), b = a3n(R, lvl), t = a + b + cc;
       return num(`Find two numbers whose ones make a ten, then add: ${ex3(a, b, cc)}`, t, `Look at the ones digits: ${o} and ${10 - o} make 10!`,
         [`${o} + ${10 - o} = 10, so add ${fmt(a)} + ${fmt(cc)} first: ${fmt(a + cc)}.`, `Then add ${fmt(b)}: ${fmt(a + cc)} + ${fmt(b)} = ${fmt(t)}.`, `The total is ${fmt(t)}.`]); },
     add3Word((a, b, c, A) => `${A} picked ${fmt(a)} apples on Monday, ${fmt(b)} on Tuesday, and ${fmt(c)} on Wednesday. How many apples did ${A} pick in all?`, 'apples', '"In all" means put together.'),
     add3Word((a, b, c) => `For the food drive, Room 1 collected ${fmt(a)} cans, Room 2 collected ${fmt(b)} cans, and Room 3 collected ${fmt(c)} cans. How many cans did the three rooms collect?`, 'cans', 'Put the three rooms together.'),
-    add3Word((a, b, c) => `A basketball team scored ${fmt(a)} points in the first game, ${fmt(b)} in the second game, and ${fmt(c)} in the third game. How many points did the team score in all?`, 'points', '"In all" means add.'),
+    // a video game's score fits every level's numbers (level 3 had a basketball team scoring 105 to 499 points in a game)
+    add3Word((a, b, c, A) => `${A} played a video game. ${A} scored ${fmt(a)} points in the first round, ${fmt(b)} in the second round, and ${fmt(c)} in the third round. How many points did ${A} score in all?`, 'points', '"In all" means add.'),
     add3Word((a, b, c) => `For Thanksgiving, a bakery made ${fmt(a)} rolls, ${fmt(b)} muffins, and ${fmt(c)} pies. How many baked goods did it make altogether?`, '', '"Altogether" means add.'),
     add3Word((a, b, c) => `A bookcase has ${fmt(a)} books on the top shelf, ${fmt(b)} on the middle shelf, and ${fmt(c)} on the bottom shelf. How many books are on the bookcase?`, 'books', 'Add the books on all three shelves.'),
     add3Word((a, b, c, A, B, C) => `${A} has ${fmt(a)} stickers, ${B} has ${fmt(b)} stickers, and ${C} has ${fmt(c)} stickers. How many stickers do they have together?`, 'stickers', '"Together" means add.'),
     add3Word((a, b, c, A) => `${A} spent $${fmt(a)} on a game, $${fmt(b)} on shoes, and $${fmt(c)} on a jacket. How many dollars did ${A} spend in all?`, 'dollars', 'Add the three prices.'),
     add3Word((a, b, c) => `A bus drove ${fmt(a)} miles on Friday, ${fmt(b)} miles on Saturday, and ${fmt(c)} miles on Sunday. How many miles did it drive in all?`, 'miles', 'Put the three days together.'),
-    add3Word((a, b, c) => `A triangle has sides that are ${fmt(a)} cm, ${fmt(b)} cm, and ${fmt(c)} cm long. What is the distance all the way around the triangle?`, 'cm', 'All the way around means add all three sides.'),
-    add3Word((a, b, c) => `Three buses took students to the zoo. The buses carried ${fmt(a)}, ${fmt(b)}, and ${fmt(c)} students. How many students went to the zoo?`, 'students', 'Add the students from all three buses.'),
+    add3Word((a, b, c) => `A triangle has sides that are ${fmt(a)} cm, ${fmt(b)} cm, and ${fmt(c)} cm long. What is the distance all the way around the triangle?`, 'cm', 'All the way around means add all three sides.', triSides),
+    // so does a school's group (level 3 had one bus carrying up to 499 students)
+    add3Word((a, b, c) => `Three schools took students to the zoo. The schools brought ${fmt(a)}, ${fmt(b)}, and ${fmt(c)} students. How many students went to the zoo?`, 'students', 'Add the students from all three schools.'),
     (R, lvl) => { const [a, b, c] = tri(R, lvl), t = a + b + c, x = t - a - b;
       return num(`What number goes in the box?  ${fmt(a)} + ${fmt(b)} + ☐ = ${fmt(t)}`, x, `Add the two numbers you know. Then ask how far that is from ${fmt(t)}.`,
         [`${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}.`, `${fmt(t)} − ${fmt(a + b)} = ${fmt(x)}.`, `Check: ${ex3(a, b, x)} = ${fmt(t)} ✓`]); },
@@ -172,8 +187,8 @@
   const sA = (a, b) => [...addSteps(a, b), `So ${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}.`];
   const sS = (a, b) => [...subSteps(a, b), `So ${fmt(a)} − ${fmt(b)} = ${fmt(a - b)}.`];
   function asWord(add, qf, clue, unit){
-    return (R, lvl) => { const [a, b] = add ? genAdd(R, lvl) : genSub(R, lvl), [A, B] = nms(R, 2), c = add ? a + b : a - b;
-      return num(qf(a, b, A, B), c, clue + (add ? ' Then add.' : ' Then subtract.'),
+    return (R, lvl) => { const [a, b] = add ? genAdd(R, lvl) : genSub(R, lvl), [A] = nms(R, 1), c = add ? a + b : a - b;
+      return num(qf(a, b, A), c, clue + (add ? ' Then add.' : ' Then subtract.'),
         [clue, `Write it: ${fmt(a)} ${add ? '+' : '−'} ${fmt(b)}.`, ...(add ? addSteps(a, b) : subSteps(a, b)), `The answer is ${fmt(c)}.`], unit ? { unit } : {}); };
   }
   const ADDSUB = [
@@ -209,13 +224,14 @@
     (R, lvl) => { const add = R.chance(0.5), [a, b] = add ? genAdd(R, lvl) : genSub(R, lvl), c = add ? a + b : a - b, A = nm(R), ok = R.chance(0.5);
       const x = ok ? c : (add ? (noCarry(a, b) !== c ? noCarry(a, b) : c + 100) : (flipSub(a, b) !== c ? flipSub(a, b) : c + 10)), sym = add ? '+' : '−';
       return cho(`${A} says ${fmt(a)} ${sym} ${fmt(b)} = ${fmt(x)}. Is ${A} right?`, ok ? 'Yes' : 'No', YN, 'Work it out yourself, then compare.',
-        [...(add ? addSteps(a, b) : subSteps(a, b)).slice(-2), `${fmt(a)} ${sym} ${fmt(b)} = ${fmt(c)}.`, ok ? `That matches, so Yes.` : `${fmt(x)} does not match, so No.`]); },
+        [...(add ? addSteps(a, b) : subSteps(a, b)), `${fmt(a)} ${sym} ${fmt(b)} = ${fmt(c)}.`, ok ? `That matches, so Yes.` : `${fmt(x)} does not match, so No.`]); },
     (R, lvl) => { const [a, b] = genSub(R, lvl), c = a - b, A = nm(R), ans = `${fmt(c)} + ${fmt(b)} = ${fmt(a)}`;
       return cho(`${A} found that ${fmt(a)} − ${fmt(b)} = ${fmt(c)}. Which addition checks the answer?`, ans, choices(ans, [`${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}`, `${fmt(c)} + ${fmt(a)} = ${fmt(a + c)}`, `${fmt(b)} + ${fmt(a)} = ${fmt(a + b)}`]),
         'Add the answer to the number you took away. You should get back to the start.', [`To check subtraction, add the answer and the number taken away.`, `${fmt(c)} + ${fmt(b)} = ${fmt(a)}.`, `That is the starting number, so it checks!`]); },
-    (R, lvl) => { const [a, b] = genSub(R, lvl), c = a - b;
-      return num(`Check this subtraction with addition: ${fmt(a)} − ${fmt(b)} = ${fmt(c)}. What is ${fmt(c)} + ${fmt(b)}?`, a, 'If the subtraction is right, adding back gives the number you started with.',
-        [...addSteps(c, b).slice(-2), `${fmt(c)} + ${fmt(b)} = ${fmt(a)}.`, `That is the start number, so the subtraction checks out.`]); },
+    // half the time the difference shown is off by 10 or 100, so the answer is not always the first number on the screen
+    (R, lvl) => { const [a, b] = genSub(R, lvl), c = a - b, ok = R.chance(0.5), sl = R.pick([10, 100]) * (R.chance(0.5) ? -1 : 1), d = ok ? c : (c + sl > 0 ? c + sl : c - sl);
+      return num(`Check this subtraction with addition: ${fmt(a)} − ${fmt(b)} = ${fmt(d)}. What is ${fmt(d)} + ${fmt(b)}?`, d + b, 'If the subtraction is right, adding back gives the number you started with.',
+        [...addSteps(d, b), `${fmt(d)} + ${fmt(b)} = ${fmt(d + b)}.`, ok ? `That is the start number, so the subtraction checks out.` : `That is not ${fmt(a)}, the start number, so the subtraction is wrong.`]); },
     (R, lvl) => { const [a, b] = genAdd(R, lvl); return num(`What is the sum of ${fmt(a)} and ${fmt(b)}?`, a + b, '"Sum" means add.', sA(a, b)); },
     (R, lvl) => { const [a, b] = genAdd(R, lvl), c = a + b;
       return cho(`Which is the sum of ${fmt(a)} and ${fmt(b)}?`, fmt(c), nch(c, [noCarry(a, b), c + 100, c - 10, a - b], [100, 10]), HA, sA(a, b)); }
@@ -228,7 +244,7 @@
   function genZ(R, lvl){ let a, b;
     if (lvl === 1){ a = R.int(2, 9) * 100; do { b = R.int(12, 99); } while (b % 10 === 0); }
     else if (lvl === 2){ const H = R.int(3, 9), d = R.chance(0.5) ? 0 : R.int(1, 6); a = H * 100 + d; do { b = R.int(101, a - 50); } while (b % 10 <= d || Math.floor(b / 10) % 10 === 0); }
-    else { a = R.int(1, 9) * 1000 + R.pick([0, 0, R.int(1, 6)]); const lo = a >= 2000 ? 120 : 120, hi = a - 50; do { b = R.int(lo, hi); } while (b % 10 <= a % 10); }
+    else { a = R.int(1, 9) * 1000 + R.pick([0, 0, R.int(1, 6)]); const lo = 120, hi = a - 50; do { b = R.int(lo, hi); } while (b % 10 <= a % 10); }
     return [a, b]; }
   // the regrouped number in words; a top place that became 0 (1,000 → 9 hundreds …) is left out
   function zParts(rg, names){ return rg.slice().reverse().map((x, i) => (i === 0 && x === 0) ? null : `${x} ${x === 1 ? names[i].replace(/s$/, '') : names[i]}`).filter(Boolean).join(', '); }
@@ -237,20 +253,23 @@
     const rg = da.map((x, i) => i === 0 ? x + 10 : i === da.length - 1 ? x - 1 : 9);
     const names = big ? ['thousands', 'hundreds', 'tens', 'ones'] : ['hundreds', 'tens', 'ones'];
     const parts = zParts(rg, names);
+    // the places between the top and the ones are the zeros (genZ makes them so); "Every 0 becomes 9" came straight after
+    // the ones had become 10
     const steps = [`The ones digit is too small, and the next place is 0, so it has nothing to lend.`,
-      `Regroup from the ${names[0]}: ${fmt(a)} = ${parts}. Every 0 becomes 9.`];
+      `Regroup from the ${names[0]}: ${fmt(a)} = ${parts}. The ${names.slice(1, -1).join(' and ')} become 9, and the ones get 10 more.`];
     for (let i = 0; i < da.length; i++){ const y = db[i] || 0; if (i === da.length - 1 && rg[i] === 0 && y === 0) continue; steps.push(`${PLACE_CAP[i]}: ${rg[i]} − ${y} = ${rg[i] - y}.`); }
     steps.push(`${fmt(a)} − ${fmt(b)} = ${fmt(c)}.  Check: ${fmt(c)} + ${fmt(b)} = ${fmt(a)} ✓`);
     return { steps, rg, names, parts };
   }
-  const HZ = (a, b) => `The zeros can't lend, so regroup from the biggest place. Each 0 becomes 9. Watch out: the tens become 9, not 10! (The slip gives ${fmt(a - b + 10)}.)`;
+  // no "(The slip gives …)": that number was the answer plus 10, printed in a free hint
+  const HZ = 'The zeros can\'t lend, so regroup from the biggest place. Each 0 becomes 9, and the ones get 10 more. Watch out: the tens become 9, not 10!';
   function zWord(qf, unit){
     return (R, lvl) => { const [a, b] = genZ(R, lvl), A = nm(R), c = a - b;
-      return num(qf(a, b, A), c, HZ(a, b), [`Subtract: ${fmt(a)} − ${fmt(b)}.`, ...zSteps(a, b).steps.slice(1)], unit ? { unit } : {}); };
+      return num(qf(a, b, A), c, HZ, [`Subtract: ${fmt(a)} − ${fmt(b)}.`, ...zSteps(a, b).steps.slice(1)], unit ? { unit } : {}); };
   }
   const SUBZERO = [
-    (R, lvl) => { const [a, b] = genZ(R, lvl); return num(`What is ${fmt(a)} − ${fmt(b)}?`, a - b, HZ(a, b), zSteps(a, b).steps); },
-    (R, lvl) => { const [a, b] = genZ(R, lvl); return num(`Find the difference: ${fmt(a)} − ${fmt(b)}`, a - b, HZ(a, b), zSteps(a, b).steps); },
+    (R, lvl) => { const [a, b] = genZ(R, lvl); return num(`What is ${fmt(a)} − ${fmt(b)}?`, a - b, HZ, zSteps(a, b).steps); },
+    (R, lvl) => { const [a, b] = genZ(R, lvl); return num(`Find the difference: ${fmt(a)} − ${fmt(b)}`, a - b, HZ, zSteps(a, b).steps); },
     zWord((a, b) => `A store had ${fmt(a)} apples. It sold ${fmt(b)} apples. How many apples are left?`, 'apples'),
     zWord((a, b) => `A school had ${fmt(a)} pencils. Students used ${fmt(b)} of them. How many pencils are left?`, 'pencils'),
     zWord((a, b) => `The food drive wants to collect ${fmt(a)} cans. So far it has ${fmt(b)} cans. How many more cans does it need?`, 'cans'),
@@ -259,13 +278,16 @@
     zWord((a, b) => `A road trip is ${fmt(a)} miles long. The family has driven ${fmt(b)} miles. How many miles are left?`, 'miles'),
     zWord((a, b) => `One school has ${fmt(a)} students. Another school has ${fmt(b)} students. How many more students does the first school have?`, 'students'),
     (R, lvl) => { const [a, b] = genZ(R, lvl), c = a - b;
-      return cho(`Which answer is correct?  ${fmt(a)} − ${fmt(b)} = ?`, fmt(c), nch(c, [c + 10, flipSub(a, b), c + 100, c - 10], [10, 100]), HZ(a, b), zSteps(a, b).steps); },
+      return cho(`Which answer is correct?  ${fmt(a)} − ${fmt(b)} = ?`, fmt(c), nch(c, [c + 10, flipSub(a, b), c + 100, c - 10], [10, 100]), HZ, zSteps(a, b).steps); },
     (R, lvl) => { const [a, b] = genZ(R, lvl), c = a - b, A = nm(R);
       return num(`${A} says ${fmt(a)} − ${fmt(b)} = ${fmt(c + 10)}. Find the mistake. What is the correct answer?`, c, `When you regroup ${fmt(a)}, the tens become 9, not 10.`,
         [`${A} forgot that the 0 in the tens turns into 9 after lending.`, ...zSteps(a, b).steps.slice(1)]); },
     (R, lvl) => { const [a, b] = genZ(R, lvl), c = a - b, A = nm(R), ans = `${A} kept 10 tens instead of changing the tens to 9.`;
       return cho(`${A} says ${fmt(a)} − ${fmt(b)} = ${fmt(c + 10)}. What mistake did ${A} make?`, ans,
-        choices(ans, [`${A} should have added instead.`, `${A} forgot to subtract the ones.`, `There is no mistake. ${fmt(c + 10)} is right.`]),
+        // each wrong reason is short or said in full at random: the right reason was the longest choice every time
+        choices(ans, [R.chance(.4) ? `${A} should have added the two numbers instead of taking one away.` : `${A} should have added instead.`,
+          R.chance(.4) ? `${A} forgot to subtract the ones and only took away the tens.` : `${A} forgot to subtract the ones.`,
+          R.chance(.4) ? `There is no mistake. ${fmt(c + 10)} is the right answer to this problem.` : `There is no mistake. ${fmt(c + 10)} is right.`]),
         'Do the problem yourself. Is your answer 10 less than theirs?',
         [`The right answer is ${fmt(c)}.`, `${fmt(c + 10)} is 10 too big.`, `That happens when the tens are not changed to 9 after lending one ten to the ones.`]); },
     (R, lvl) => { const [a, b] = genZ(R, lvl), c = a - b, A = nm(R), ok = R.chance(0.5), x = ok ? c : c + 10;
@@ -278,7 +300,7 @@
         'Take 1 from the biggest place. Each 0 becomes 9, and the ones get 10 more.', z.steps.slice(0, 2)); },
     (R, lvl) => { const [a, b] = genZ(R, lvl), z = zSteps(a, b), k = R.pick(z.rg[z.rg.length - 1] ? [0, 1, z.rg.length - 1] : [0, 1, z.rg.length - 2]), word = PLACE[k], v = z.rg[k];
       return num(`To subtract ${fmt(a)} − ${fmt(b)}, you regroup ${fmt(a)}. After regrouping, how many ${word} are there?`, v, 'Take 1 from the biggest place. Each 0 becomes 9, and the ones get 10 more.',
-        [`${fmt(a)} = ${z.parts}.`, `So there are ${v} ${word}.`]); },
+        [`${fmt(a)} = ${z.parts}.`, `So there ${v === 1 ? 'is' : 'are'} ${v} ${pl(v, word)}.`]); },
     (R, lvl) => { const [a, b] = genZ(R, lvl), c = a - b, A = nm(R), ans = `${fmt(c)} + ${fmt(b)} = ${fmt(a)}`;
       return cho(`${A} says ${fmt(a)} − ${fmt(b)} = ${fmt(c)}. Which addition checks it?`, ans, choices(ans, [`${fmt(c + 10)} + ${fmt(b)} = ${fmt(a + 10)}`, `${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}`, `${fmt(c)} + ${fmt(a)} = ${fmt(a + c)}`]),
         'Answer + the number taken away should give the starting number.', [`Add the answer and the number taken away: ${fmt(c)} + ${fmt(b)}.`, `${fmt(c)} + ${fmt(b)} = ${fmt(a)} ✓`]); },
@@ -340,13 +362,14 @@
       return num(`${A} wrote ${fmt(s)} in the box:  ${fmt(a)} + ${fmt(b)} = ${fmt(c)} + ☐. That is not right. What number belongs in the box?`, d, `${fmt(s)} is the value of the left side. The right side must ALSO be ${fmt(s)}.`,
         [`${A} wrote the sum of the left side, but = means "the same as".`, `${fmt(c)} + ☐ = ${fmt(s)}.`, `${fmt(s)} − ${fmt(c)} = ${fmt(d)}. The box is ${fmt(d)}.`]); },
     (R, lvl) => { const a = mv(R, lvl), b = mv(R, lvl), s = a + b, c = R.int(1, s - 1), d = s - c, ans = 'Both sides have the same value';
-      return cho(`In ${fmt(a)} + ${fmt(b)} = ${fmt(c)} + ${fmt(d)}, what does the = sign mean?`, ans, choices(ans, ['The answer comes next', 'Add all the numbers', 'The right side is bigger']),
+      return cho(`In ${fmt(a)} + ${fmt(b)} = ${fmt(c)} + ${fmt(d)}, what does the = sign mean?`, ans, choices(ans, R.shuffle(['The answer comes next', 'Add all the numbers', 'The right side is bigger', 'The left side is bigger', 'The total of all the numbers comes after it', 'The answer to the left side comes after it']).slice(0, 3)),
         'Look at both sides. What is each side worth?', [`Left: ${fmt(a)} + ${fmt(b)} = ${fmt(s)}.`, `Right: ${fmt(c)} + ${fmt(d)} = ${fmt(s)}.`, `= means both sides are the same amount.`]); },
     (R, lvl) => { const a = mv(R, lvl), b = mv(R, lvl), s = a + b, c = R.int(1, s - 1), d = s - c, ans = `${fmt(a)} + ${fmt(b)} = ${fmt(c)} + ${fmt(d)}`;
       const w1 = `${fmt(a)} + ${fmt(b)} = ${fmt(c)} + ${fmt(d + 1)}`, w2 = `${fmt(a)} + ${fmt(b)} = ${fmt(s)} + ${fmt(c)}`, w3 = `${fmt(a)} + ${fmt(b + 1)} = ${fmt(c)} + ${fmt(d)}`;
       return cho(`Which equation is true?`, ans, choices(ans, [w1, w2, w3]), 'Find the value of each side. A true equation has two sides that match.',
         [`${fmt(a)} + ${fmt(b)} = ${fmt(s)} and ${fmt(c)} + ${fmt(d)} = ${fmt(s)}.`, `Both sides are ${fmt(s)}, so ${ans} is true.`]); },
-    (R, lvl) => { const a = mv(R, lvl), b = mv(R, lvl), s = a + b, c = R.int(1, s - 1), d = s - c;
+    // 2 or more cubes on the right and to add, so the question never reads "The right side has 1 cubes"
+    (R, lvl) => { const a = mv(R, lvl), b = mv(R, lvl), s = a + b, c = R.int(2, s - 2), d = s - c;
       return num(`A balance scale has ${fmt(a)} cubes and ${fmt(b)} cubes on the left side. The right side has ${fmt(c)} cubes. How many more cubes go on the right side to make it balance?`, d, 'Balanced means both sides have the same number of cubes.',
         [`Left side: ${fmt(a)} + ${fmt(b)} = ${fmt(s)} cubes.`, `${fmt(c)} + ☐ = ${fmt(s)}.`, `${fmt(s)} − ${fmt(c)} = ${fmt(d)} more cubes.`], { unit:'cubes' }); },
     (R, lvl) => { const b = mv(R, lvl), r = mv(R, lvl), t = b + r, A = nm(R);
@@ -375,9 +398,12 @@
   // =====================================================================================================
   function tv(R, lvl){ return lvl === 1 ? R.int(4, 15) : lvl === 2 ? R.int(12, 49) : R.int(105, 399); }
   const H2 = 'Two steps! Do the first part, then use that answer for the second part.';
+  // A number taken away or compared is drawn from 2 up and leaves at least 2, so no question or answer reads "1 points" or
+  // "1 people". At level 3 (105 to 399) a few stories change to ones those numbers fit: a school kitchen, a bakery, a video
+  // game, a class fund, a family's shopping, a train and two schools.
   const TWOSTEP = [
     (R, lvl) => { const [A, B] = nms(R, 2), x = tv(R, lvl), y = tv(R, lvl), u = R.int(2, x + y - 2), l = x + y - u;
-      return num(`${A} peeled ${fmt(x)} potatoes and ${B} peeled ${fmt(y)}. Their mom used ${fmt(u)} to make mashed potatoes. How many peeled potatoes are left over?`, l, H2,
+      return num(lvl === 3 ? `The school kitchen peeled ${fmt(x)} potatoes in the morning and ${fmt(y)} in the afternoon. The cooks used ${fmt(u)} to make mashed potatoes. How many peeled potatoes are left over?` : `${A} peeled ${fmt(x)} potatoes and ${B} peeled ${fmt(y)}. Their mom used ${fmt(u)} to make mashed potatoes. How many peeled potatoes are left over?`, l, H2,
         [`Step 1: peeled in all: ${fmt(x)} + ${fmt(y)} = ${fmt(x + y)}.`, `Step 2: take away the ones used: ${fmt(x + y)} − ${fmt(u)} = ${fmt(l)}.`, `${fmt(l)} potatoes are left over.`], { unit:'potatoes' }); },
     (R, lvl) => { const m = tv(R, lvl), w = tv(R, lvl), t = m + w + tv(R, lvl), l = t - m - w;
       return num(`There were ${fmt(t)} rolls at the Thanksgiving dinner. The kids ate ${fmt(m)} rolls and the grown-ups ate ${fmt(w)} rolls. How many rolls were left?`, l, H2,
@@ -386,62 +412,64 @@
       return num(`${A} had ${fmt(h)} cans for the food drive. ${A} collected ${fmt(m)} more, then gave ${fmt(g)} to the school. How many cans does ${A} have now?`, l, H2,
         [`Step 1: ${fmt(h)} + ${fmt(m)} = ${fmt(h + m)}.`, `Step 2: ${fmt(h + m)} − ${fmt(g)} = ${fmt(l)}.`, `${A} has ${fmt(l)} cans now.`], { unit:'cans' }); },
     (R, lvl) => { const a = tv(R, lvl), p = tv(R, lvl), e = R.int(2, a + p - 2), l = a + p - e;
-      return num(`A family baked ${fmt(a)} apple tarts and ${fmt(p)} pumpkin tarts for Thanksgiving. They ate ${fmt(e)} tarts. How many tarts are left?`, l, H2,
+      return num(lvl === 3 ? `A bakery baked ${fmt(a)} apple tarts and ${fmt(p)} pumpkin tarts for Thanksgiving. It sold ${fmt(e)} tarts. How many tarts are left?` : `A family baked ${fmt(a)} apple tarts and ${fmt(p)} pumpkin tarts for Thanksgiving. They ate ${fmt(e)} tarts. How many tarts are left?`, l, H2,
         [`Step 1: tarts baked: ${fmt(a)} + ${fmt(p)} = ${fmt(a + p)}.`, `Step 2: ${fmt(a + p)} − ${fmt(e)} = ${fmt(l)}.`, `${fmt(l)} tarts are left.`], { unit:'tarts' }); },
-    (R, lvl) => { const a = tv(R, lvl), b = tv(R, lvl), o = R.int(1, a + b - 1), d = a + b - o;
-      return num(`The Eagles scored ${fmt(a)} points in the first half and ${fmt(b)} points in the second half. The Hawks scored ${fmt(o)} points in the whole game. How many more points did the Eagles score?`, d, H2,
+    (R, lvl) => { const a = tv(R, lvl), b = tv(R, lvl), o = R.int(2, a + b - 2), d = a + b - o;
+      return num(lvl === 3 ? `In a video game, the Eagles scored ${fmt(a)} points in the first level and ${fmt(b)} points in the second level. The Hawks scored ${fmt(o)} points in the whole game. How many more points did the Eagles score?` : `The Eagles scored ${fmt(a)} points in the first half and ${fmt(b)} points in the second half. The Hawks scored ${fmt(o)} points in the whole game. How many more points did the Eagles score?`, d, H2,
         [`Step 1: Eagles in all: ${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}.`, `Step 2: compare: ${fmt(a + b)} − ${fmt(o)} = ${fmt(d)}.`, `The Eagles scored ${fmt(d)} more points.`], { unit:'points' }); },
-    (R, lvl) => { const h = tv(R, lvl) + tv(R, lvl), n = tv(R, lvl), o = R.int(1, h + n - 1), l = h + n - o;
+    (R, lvl) => { const h = tv(R, lvl) + tv(R, lvl), n = tv(R, lvl), o = R.int(2, h + n - 2), l = h + n - o;
       return num(`The school library had ${fmt(h)} books. It got ${fmt(n)} new books. Then students checked out ${fmt(o)} books. How many books are still on the shelves?`, l, H2,
         [`Step 1: ${fmt(h)} + ${fmt(n)} = ${fmt(h + n)} books.`, `Step 2: ${fmt(h + n)} − ${fmt(o)} = ${fmt(l)}.`, `${fmt(l)} books are on the shelves.`], { unit:'books' }); },
-    (R, lvl) => { const A = nm(R), h = tv(R, lvl), e = tv(R, lvl), s = R.int(1, h + e - 1), l = h + e - s;
-      return num(`${A} had $${fmt(h)}. ${A} earned $${fmt(e)} raking leaves, then spent $${fmt(s)} on a game. How many dollars does ${A} have now?`, l, H2,
-        [`Step 1: ${fmt(h)} + ${fmt(e)} = ${fmt(h + e)} dollars.`, `Step 2: ${fmt(h + e)} − ${fmt(s)} = ${fmt(l)}.`, `${A} has $${fmt(l)}.`], { unit:'dollars' }); },
-    (R, lvl) => { const A = nm(R), x = tv(R, lvl), y = tv(R, lvl), step = lvl === 1 ? 10 : lvl === 2 ? 10 : 100, P = (Math.floor((x + y) / step) + R.int(1, 3)) * step, ch = P - x - y;
-      return num(`${A} bought a book for $${fmt(x)} and a toy for $${fmt(y)}. ${A} paid with $${fmt(P)}. How many dollars of change did ${A} get back?`, ch, H2,
-        [`Step 1: cost in all: ${fmt(x)} + ${fmt(y)} = ${fmt(x + y)} dollars.`, `Step 2: change: ${fmt(P)} − ${fmt(x + y)} = ${fmt(ch)}.`, `${A} gets $${fmt(ch)} back.`], { unit:'dollars' }); },
-    (R, lvl) => { const [A, B] = nms(R, 2), a = tv(R, lvl), b = tv(R, lvl), c = R.int(1, a + b - 1), d = a + b - c;
+    (R, lvl) => { const A = nm(R), h = tv(R, lvl), e = tv(R, lvl), s = R.int(2, h + e - 2), l = h + e - s;
+      return num(lvl === 3 ? `A class had $${fmt(h)}. The class earned $${fmt(e)} at a bake sale, then spent $${fmt(s)} on a bus for a field trip. How many dollars does the class have now?` : `${A} had $${fmt(h)}. ${A} earned $${fmt(e)} raking leaves, then spent $${fmt(s)} on a game. How many dollars does ${A} have now?`, l, H2,
+        [`Step 1: ${fmt(h)} + ${fmt(e)} = ${fmt(h + e)} dollars.`, `Step 2: ${fmt(h + e)} − ${fmt(s)} = ${fmt(l)}.`, `${lvl === 3 ? 'The class' : A} has $${fmt(l)}.`], { unit:'dollars' }); },
+    (R, lvl) => { const A = nm(R), x = tv(R, lvl), y = tv(R, lvl), step = lvl === 3 ? 100 : 10, P0 = (Math.floor((x + y) / step) + R.int(1, 3)) * step, P = P0 - x - y < 2 ? P0 + step : P0, ch = P - x - y;
+      return num(lvl === 3 ? `${A}'s family bought a bike for $${fmt(x)} and a TV for $${fmt(y)}. They paid with $${fmt(P)}. How many dollars of change did they get back?` : `${A} bought a book for $${fmt(x)} and a toy for $${fmt(y)}. ${A} paid with $${fmt(P)}. How many dollars of change did ${A} get back?`, ch, H2,
+        [`Step 1: cost in all: ${fmt(x)} + ${fmt(y)} = ${fmt(x + y)} dollars.`, `Step 2: change: ${fmt(P)} − ${fmt(x + y)} = ${fmt(ch)}.`, `${lvl === 3 ? 'They get' : A + ' gets'} $${fmt(ch)} back.`], { unit:'dollars' }); },
+    (R, lvl) => { const [A, B] = nms(R, 2), a = tv(R, lvl), b = tv(R, lvl), c = R.int(2, a + b - 2), d = a + b - c;
       return num(`${A} had ${fmt(a)} marbles and then won ${fmt(b)} more. ${B} has ${fmt(c)} marbles. How many more marbles does ${A} have than ${B} now?`, d, H2,
         [`Step 1: ${A} now has ${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}.`, `Step 2: compare: ${fmt(a + b)} − ${fmt(c)} = ${fmt(d)}.`, `${A} has ${fmt(d)} more marbles.`], { unit:'marbles' }); },
-    (R, lvl) => { const a = tv(R, lvl) + tv(R, lvl), off = R.int(1, a - 1), on = tv(R, lvl), n = a - off + on;
-      return num(`There were ${fmt(a)} people on a bus. At the first stop, ${fmt(off)} people got off and ${fmt(on)} people got on. How many people are on the bus now?`, n, H2,
-        [`Step 1: after ${fmt(off)} got off: ${fmt(a)} − ${fmt(off)} = ${fmt(a - off)}.`, `Step 2: after ${fmt(on)} got on: ${fmt(a - off)} + ${fmt(on)} = ${fmt(n)}.`, `${fmt(n)} people are on the bus.`], { unit:'people' }); },
+    (R, lvl) => { const a = tv(R, lvl) + tv(R, lvl), off = R.int(2, a - 2), on = tv(R, lvl), n = a - off + on, v = lvl === 3 ? 'train' : 'bus';
+      return num(`There were ${fmt(a)} people on a ${v}. At the first stop, ${fmt(off)} people got off and ${fmt(on)} people got on. How many people are on the ${v} now?`, n, H2,
+        [`Step 1: after ${fmt(off)} got off: ${fmt(a)} − ${fmt(off)} = ${fmt(a - off)}.`, `Step 2: after ${fmt(on)} got on: ${fmt(a - off)} + ${fmt(on)} = ${fmt(n)}.`, `${fmt(n)} people are on the ${v}.`], { unit:'people' }); },
     (R, lvl) => { const A = nm(R), m = tv(R, lvl), t = tv(R, lvl), P = m + t + tv(R, lvl), l = P - m - t;
       return num(`A book has ${fmt(P)} pages. ${A} read ${fmt(m)} pages on Monday and ${fmt(t)} pages on Tuesday. How many pages are left to read?`, l, H2,
         [`Step 1: pages read: ${fmt(m)} + ${fmt(t)} = ${fmt(m + t)}.`, `Step 2: ${fmt(P)} − ${fmt(m + t)} = ${fmt(l)}.`, `${fmt(l)} pages are left.`], { unit:'pages' }); },
-    (R, lvl) => { const a = tv(R, lvl), b = tv(R, lvl), r = R.int(1, a + b - 1), w = a + b - r;
+    (R, lvl) => { const a = tv(R, lvl), b = tv(R, lvl), r = R.int(2, a + b - 2), w = a + b - r;
       return num(`On a field trip, there were ${fmt(a)} third graders and ${fmt(b)} fourth graders. ${fmt(r)} students rode the bus and the rest walked. How many students walked?`, w, H2,
         [`Step 1: students in all: ${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}.`, `Step 2: ${fmt(a + b)} − ${fmt(r)} = ${fmt(w)} walked.`, `${fmt(w)} students walked.`], { unit:'students' }); },
     (R, lvl) => { const A = nm(R), t = tv(R, lvl), p = tv(R, lvl), G = t + p + tv(R, lvl), n = G - t - p;
       return num(`${A} wants to pick ${fmt(G)} vegetables from the garden. ${A} picked ${fmt(t)} tomatoes and ${fmt(p)} peppers. How many more vegetables does ${A} need to pick?`, n, H2,
         [`Step 1: picked so far: ${fmt(t)} + ${fmt(p)} = ${fmt(t + p)}.`, `Step 2: ${fmt(G)} − ${fmt(t + p)} = ${fmt(n)}.`, `${A} needs ${fmt(n)} more.`], { unit:'vegetables' }); },
-    (R, lvl) => { const a = tv(R, lvl) + tv(R, lvl), f = R.int(1, a - 1), b = a - f, t = a + b;
+    (R, lvl) => { const a = tv(R, lvl) + tv(R, lvl), f = R.int(2, a - 2), b = a - f, t = a + b;
       return num(`The Blue Team collected ${fmt(a)} cans. The Green Team collected ${fmt(f)} fewer cans than the Blue Team. How many cans did both teams collect?`, t, H2,
         [`Step 1: Green Team: ${fmt(a)} − ${fmt(f)} = ${fmt(b)}.`, `Step 2: both teams: ${fmt(a)} + ${fmt(b)} = ${fmt(t)}.`, `They collected ${fmt(t)} cans.`], { unit:'cans' }); },
     (R, lvl) => { const [A, B] = nms(R, 2), a = tv(R, lvl), m = tv(R, lvl), b = a + m, t = a + b;
       return num(`${A} read ${fmt(a)} pages. ${B} read ${fmt(m)} more pages than ${A}. How many pages did they read together?`, t, H2,
         [`Step 1: ${B}: ${fmt(a)} + ${fmt(m)} = ${fmt(b)}.`, `Step 2: together: ${fmt(a)} + ${fmt(b)} = ${fmt(t)}.`, `They read ${fmt(t)} pages.`], { unit:'pages' }); },
-    (R, lvl) => { const k = tv(R, lvl), g = tv(R, lvl), n = R.int(1, k + g - 1), r = k + g - n;
+    (R, lvl) => { const k = tv(R, lvl), g = tv(R, lvl), n = R.int(2, k + g - 2), r = k + g - n;
       return num(`For the Turkey Trot race, ${fmt(k)} kids and ${fmt(g)} grown-ups signed up. ${fmt(n)} people did not come. How many people ran the race?`, r, H2,
         [`Step 1: signed up: ${fmt(k)} + ${fmt(g)} = ${fmt(k + g)}.`, `Step 2: ${fmt(k + g)} − ${fmt(n)} = ${fmt(r)}.`, `${fmt(r)} people ran.`], { unit:'people' }); },
     (R, lvl) => { const f = tv(R, lvl), s = tv(R, lvl), t = f + s + tv(R, lvl), l = t - f - s;
       return num(`The lunchroom had ${fmt(t)} cartons of milk. Kids took ${fmt(f)} at first lunch and ${fmt(s)} at second lunch. How many cartons are left?`, l, H2,
         [`Step 1: taken: ${fmt(f)} + ${fmt(s)} = ${fmt(f + s)}.`, `Step 2: ${fmt(t)} − ${fmt(f + s)} = ${fmt(l)}.`, `${fmt(l)} cartons are left.`], { unit:'cartons' }); },
-    (R, lvl) => { const [A, B] = nms(R, 2), a = tv(R, lvl), b = tv(R, lvl), c = R.int(1, a + b - 1), d = a + b - c;
+    (R, lvl) => { const [A, B] = nms(R, 2), a = tv(R, lvl), b = tv(R, lvl), c = R.int(2, a + b - 2), d = a + b - c;
       return num(`In a game, ${A} scored ${fmt(a)} points in round 1 and ${fmt(b)} points in round 2. ${B} scored ${fmt(c)} points in all. How many fewer points did ${B} score than ${A}?`, d, H2,
         [`Step 1: ${A} in all: ${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}.`, `Step 2: ${fmt(a + b)} − ${fmt(c)} = ${fmt(d)}.`, `${B} scored ${fmt(d)} fewer points.`], { unit:'points' }); },
     (R, lvl) => { const A = nm(R), h = tv(R, lvl), g = tv(R, lvl), T = h + g + tv(R, lvl), n = T - h - g;
       return num(`${A} wants a scooter that costs $${fmt(T)}. ${A} has $${fmt(h)} and gets $${fmt(g)} for a birthday. How many more dollars does ${A} need?`, n, H2,
         [`Step 1: money now: ${fmt(h)} + ${fmt(g)} = ${fmt(h + g)}.`, `Step 2: ${fmt(T)} − ${fmt(h + g)} = ${fmt(n)}.`, `${A} needs $${fmt(n)} more.`], { unit:'dollars' }); },
-    (R, lvl) => { const A = nm(R), h = tv(R, lvl), l = R.int(1, h - 1), f = tv(R, lvl), n = h - l + f;
+    (R, lvl) => { const A = nm(R), h = tv(R, lvl), l = R.int(2, h - 2), f = tv(R, lvl), n = h - l + f;
       return num(`${A} had ${fmt(h)} stamps. ${A} lost ${fmt(l)} stamps, then found ${fmt(f)} new ones at a yard sale. How many stamps does ${A} have now?`, n, H2,
         [`Step 1: after losing some: ${fmt(h)} − ${fmt(l)} = ${fmt(h - l)}.`, `Step 2: after finding more: ${fmt(h - l)} + ${fmt(f)} = ${fmt(n)}.`, `${A} has ${fmt(n)} stamps.`], { unit:'stamps' }); },
-    (R, lvl) => { const f = tv(R, lvl), s = tv(R, lvl), G = R.int(1, f + s - 1), o = f + s - G;
+    (R, lvl) => { const f = tv(R, lvl), s = tv(R, lvl), G = R.int(Math.ceil((f + s) / 2), f + s - 2), o = f + s - G; // a goal of at least half of what was sold
       return num(`The school play sold ${fmt(f)} tickets on Friday and ${fmt(s)} tickets on Saturday. The goal was ${fmt(G)} tickets. How many more tickets than the goal did they sell?`, o, H2,
         [`Step 1: sold: ${fmt(f)} + ${fmt(s)} = ${fmt(f + s)}.`, `Step 2: ${fmt(f + s)} − ${fmt(G)} = ${fmt(o)}.`, `They sold ${fmt(o)} more than the goal.`], { unit:'tickets' }); },
-    (R, lvl) => { const g = tv(R, lvl), b = tv(R, lvl), c = R.int(1, g + b - 1), d = g + b - c;
-      return num(`Class A has ${fmt(g)} girls and ${fmt(b)} boys in its after-school club. Class B has ${fmt(c)} students in its club. How many more students are in Class A's club?`, d, H2,
-        [`Step 1: Class A: ${fmt(g)} + ${fmt(b)} = ${fmt(g + b)}.`, `Step 2: ${fmt(g + b)} − ${fmt(c)} = ${fmt(d)}.`, `Class A has ${fmt(d)} more.`], { unit:'students' }); }
+    // at level 3 (210 to 798 children) it is two schools, and School B has at least half as many students as School A
+    // (an after-school club of 500, or a school of 2, does not fit)
+    (R, lvl) => { const g = tv(R, lvl), b = tv(R, lvl), c = R.int(lvl === 3 ? Math.ceil((g + b) / 2) : 2, g + b - 2), d = g + b - c, W = lvl === 3 ? 'School' : 'Class';
+      return num(lvl === 3 ? `School A has ${fmt(g)} girls and ${fmt(b)} boys. School B has ${fmt(c)} students. How many more students does School A have?` : `Class A has ${fmt(g)} girls and ${fmt(b)} boys in its after-school club. Class B has ${fmt(c)} students in its club. How many more students are in Class A's club?`, d, H2,
+        [`Step 1: ${W} A: ${fmt(g)} + ${fmt(b)} = ${fmt(g + b)}.`, `Step 2: ${fmt(g + b)} − ${fmt(c)} = ${fmt(d)}.`, `${W} A has ${fmt(d)} more.`], { unit:'students' }); }
   ];
   M['g3.twostep'] = { name:'Two-step word problems', unit:'g3u2', gen(R, lvl){ return R.pick(TWOSTEP)(R, lvl); } };
 
@@ -461,7 +489,7 @@
   const ROUND_T = [
     (R, lvl, P, g) => { const n = g(); return num(`Round ${fmt(n)} to the nearest ${pw(P)}.`, roundTo(n, P), rHint(n, P), rSteps(n, P)); },
     (R, lvl, P, g) => { const n = g(), i = rInfo(n, P);
-      return num(`Use the number line. Round ${fmt(n)} to the nearest ${pw(P)}.`, i.a, `Is ${fmt(n)} closer to ${fmt(i.lo)} or to ${fmt(i.hi)} on the line?`, rSteps(n, P),
+      return num(`Use the number line. Round ${fmt(n)} to the nearest ${pw(P)}.`, i.a, `Is ${fmt(n)} closer to ${fmt(i.lo)} or to ${fmt(i.hi)} on the line? If it is exactly halfway, round up.`, rSteps(n, P),
         { model:{ type:'numberline', min:i.lo, max:i.hi, step:P / 10, label:P / 2, points:[{ x:n, label:fmt(n) }] } }); },
     (R, lvl, P, g) => { const n = g(false), i = rInfo(n, P);
       return cho(`${fmt(n)} is between ${fmt(i.lo)} and ${fmt(i.hi)}. Which one is it closer to?`, fmt(i.a), [fmt(i.lo), fmt(i.hi)], `Find the halfway point, ${fmt(i.mid)}. Which side is ${fmt(n)} on?`, rSteps(n, P),
@@ -511,9 +539,10 @@
       const out = R.chance(0.5) ? Rr + h + R.int(0, h - 1) : (Rr - h - 1 > 0 ? Rr - h - 1 - R.int(0, Math.min(h - 1, Rr - h - 2)) : Rr + h);
       return cho(`Which number does NOT round to ${fmt(Rr)} (nearest ${pw(P)})?`, fmt(out), choices(fmt(out), [...ins].map(fmt)), `Numbers from ${fmt(Rr - h)} to ${fmt(Rr + h - 1)} round to ${fmt(Rr)}.`,
         [`Numbers from ${fmt(Rr - h)} to ${fmt(Rr + h - 1)} round to ${fmt(Rr)}.`, `${fmt(out)} is outside that range.`, ...rSteps(out, P).slice(-1)]); },
+    // the hint asked which choice is "closer to Rr than to any other ten": an answer exactly halfway (985 for 990) is not
     (R, lvl, P, g) => { const Rr = roundTo(g(), P), h = P / 2; let c; do { c = R.int(Rr - h, Rr + h - 1); } while (c === Rr || c <= 0);
       const outs = [Rr + h + R.int(0, h - 1), Rr + P + R.int(1, h - 1), Rr - h - 1 > 0 ? Rr - h - 1 : Rr + h];
-      return cho(`A number rounded to the nearest ${pw(P)} is ${fmt(Rr)}. Which could the number be?`, fmt(c), nch(c, outs, [P, 2 * P]), `Which choice is closer to ${fmt(Rr)} than to any other ${pw(P)}?`,
+      return cho(`A number rounded to the nearest ${pw(P)} is ${fmt(Rr)}. Which could the number be?`, fmt(c), nch(c, outs, [P, 2 * P]), `Round each choice to the nearest ${pw(P)}. Which one rounds to ${fmt(Rr)}? Remember, 5 or more rounds up.`,
         [`Numbers from ${fmt(Rr - h)} to ${fmt(Rr + h - 1)} round to ${fmt(Rr)}.`, `${fmt(c)} is in that range.`]); }
   ];
   const RANGE = {
@@ -536,7 +565,7 @@
   function cDigs(R, lvl){ return lvl === 1 ? 3 : lvl === 2 ? 4 : R.pick([4, 5, 5]); }
   function cRand(R, d){ return R.int(POW[d - 1], POW[d] - 1); }
   function near(R, a){ const d = String(a).length, keep = R.int(1, d - 1), cut = POW[d - keep]; let b, g = 0;
-    do { b = Math.floor(a / cut) * cut + R.int(0, cut - 1); } while ((b === a || b < POW[d - 1]) && g++ < 50); return b === a ? a + 1 : b; }
+    do { b = Math.floor(a / cut) * cut + R.int(0, cut - 1); } while (b === a && g++ < 50); return b === a ? a + 1 : b; }
   function cmpSteps(a, b){ const da = digitsOf(a), db = digitsOf(b), st = [];
     if (da.length !== db.length){ st.push(`${fmt(a)} has ${da.length} digits and ${fmt(b)} has ${db.length} digits.`, `More digits means a bigger number.`); }
     else { const same = []; let i = da.length - 1; while (i >= 0 && da[i] === db[i]){ same.push(PLACE[i]); i--; }
@@ -570,22 +599,23 @@
       do { const d = cDigs(R, lvl); x = cRand(R, d); k = R.int(0, d - 2); y = near(R, x); sym = R.pick(['>', '<']);
         ok = []; bad = []; for (let v = 0; v <= 9; v++){ const xv = x - digitsOf(x)[k] * POW[k] + v * POW[k]; (sym === '>' ? xv > y : xv < y) ? ok.push(v) : bad.push(v); }
       } while ((!ok.length || bad.length < 2) && g++ < 100);
-      if (!ok.length || bad.length < 1){ x = 456; k = 1; y = 452; sym = '>'; ok = [6, 7, 8, 9]; bad = [0, 1, 2, 3, 4]; }
+      if (!ok.length || bad.length < 2){ x = 456; k = 1; y = 452; sym = '>'; ok = [5, 6, 7, 8, 9]; bad = [0, 1, 2, 3, 4]; } // same test as the loop's
       const d = R.pick(ok), disp = boxDisplay(x, k), b3 = R.shuffle(bad.slice()).slice(0, 3);
       return cho(`Which digit makes this true?  ${disp} ${sym} ${fmt(y)}`, String(d), [String(d), ...b3.map(String)], 'Try each choice in the box, then compare place by place.',
         [`Put ${d} in the box: ${fmt(x - digitsOf(x)[k] * POW[k] + d * POW[k])}.`, `${fmt(x - digitsOf(x)[k] * POW[k] + d * POW[k])} ${sym} ${fmt(y)} is true.`, `The other digits make it false.`]); },
-    (R, lvl) => { const n = cDigs(R, lvl) === 5 ? 4 : cDigs(R, lvl); let ds; do { ds = Array.from({ length:n }, () => R.int(0, 9)); } while (new Set(ds).size < n || ds.every(x => x === 0));
+    // at most 4 digits: cDigs was called twice here, so level 3 asked for 5 digits 2 times in 9
+    (R, lvl) => { const n = Math.min(4, cDigs(R, lvl)); let ds; do { ds = Array.from({ length:n }, () => R.int(0, 9)); } while (new Set(ds).size < n);
       const dn = ds.slice().sort((p, q) => q - p), ans = fromDigits(dn);
       return num(`Use each of the digits ${ds.join(', ')} once. What is the greatest number you can make?`, ans, 'Put the biggest digit in the biggest place.',
         [`Order the digits from greatest to least: ${dn.join(', ')}.`, `The greatest number is ${fmt(ans)}.`]); },
-    (R, lvl) => { const n = cDigs(R, lvl) === 5 ? 4 : cDigs(R, lvl); let ds; do { ds = Array.from({ length:n }, () => R.int(0, 9)); if (R.chance(0.4)) ds[R.int(0, n - 1)] = 0; } while (new Set(ds).size < n);
+    (R, lvl) => { const n = Math.min(4, cDigs(R, lvl)); let ds; do { ds = Array.from({ length:n }, () => R.int(0, 9)); if (R.chance(0.4)) ds[R.int(0, n - 1)] = 0; } while (new Set(ds).size < n);
       const up = ds.slice().sort((p, q) => p - q); if (up[0] === 0){ const i = up.findIndex(x => x > 0); [up[0], up[i]] = [up[i], up[0]]; } const ans = fromDigits(up);
       return num(`Use each of the digits ${ds.join(', ')} once. What is the least number you can make?`, ans, 'Put the smallest digit in the biggest place, but a number cannot start with 0.',
         [`Order the digits from least to greatest.`, ds.includes(0) ? `A number can't start with 0, so start with the smallest digit that is not 0.` : `Smallest digit goes first.`, `The least number is ${fmt(ans)}.`]); },
     (R, lvl) => { const [A, B] = nms(R, 2), a = cRand(R, cDigs(R, lvl)), b = near(R, a), ans = a > b ? `${A}'s school` : `${B}'s school`;
       return cho(`${A}'s school has ${fmt(a)} books. ${B}'s school has ${fmt(b)} books. Which school has more books?`, ans, [`${A}'s school`, `${B}'s school`], HC, [...cmpSteps(a, b), `So ${ans} has more.`]); },
     (R, lvl) => { const a = cRand(R, cDigs(R, lvl)), b = near(R, a), ans = a > b ? 'The Blue Trail' : 'The Red Trail';
-      return cho(`The Blue Trail is ${fmt(a)} feet long. The Red Trail is ${fmt(b)} feet long. Which trail is longer?`, ans, ['The Blue Trail', 'The Red Trail'], HC, [...cmpSteps(a, b), `So ${ans.toLowerCase()} is longer.`]); },
+      return cho(`The Blue Trail is ${fmt(a)} feet long. The Red Trail is ${fmt(b)} feet long. Which trail is longer?`, ans, ['The Blue Trail', 'The Red Trail'], HC, [...cmpSteps(a, b), `So the ${a > b ? 'Blue' : 'Red'} Trail is longer.`]); },
     (R, lvl) => { const xs = cSet(R, lvl, 4).sort((p, q) => p - q), lo = xs[0], hi = xs[3], mid = xs[R.int(1, 2)], d = String(hi).length;
       const outs = [hi + R.int(1, 50), Math.max(POW[d - 1], lo - R.int(1, 50)), hi + R.int(51, 200)].filter(v => v < lo || v > hi);
       return cho(`Which number is between ${fmt(lo)} and ${fmt(hi)}?`, fmt(mid), choices(fmt(mid), outs.map(fmt)), 'It must be greater than the first number AND less than the second.',
@@ -600,7 +630,7 @@
       return num(`How many of these numbers are greater than ${fmt(X)}?  ${list.map(fmt).join(';  ')}`, cnt, `Compare each number to ${fmt(X)} one at a time.`,
         [list.map(v => `${fmt(v)} ${v > X ? '>' : '<'} ${fmt(X)}`).join('; ') + '.', `${cnt} ${pl(cnt, 'numbers')} ${cnt === 1 ? 'is' : 'are'} greater.`]); },
     (R, lvl) => { const d = cDigs(R, lvl), a = cRand(R, d), p = R.int(0, d - 1), da = digitsOf(a); let v; do { v = R.int(p === d - 1 ? 1 : 0, 9); } while (v === da[p]);
-      const b = a - da[p] * POW[p] + v * POW[p] + 0; const ans = PLACE[p];
+      const b = a - da[p] * POW[p] + v * POW[p]; const ans = PLACE[p];
       const opts = choices(ans, R.shuffle(PLACE.slice(0, d).filter(x => x !== ans)));
       return cho(`Compare ${fmt(a)} and ${fmt(b)}. In which place are the digits first different (reading from the left)?`, ans, opts, 'Start at the biggest place and move right until the digits are not the same.', cmpSteps(a, b).slice(0, -1).concat([`The digits first differ in the ${ans} place.`])); },
     (R, lvl) => { const xs = cSet(R, lvl, 4), up = xs.slice().sort((p, q) => p - q), ans = up[1];
@@ -624,14 +654,15 @@
     (R, lvl) => { let n, d, p; do { n = pRand(R, lvl); d = digitsOf(n); p = R.int(0, d.length - 1); } while (d.filter(x => x === d[p]).length > 1);
       const ans = PLACE[p];
       return cho(`In ${fmt(n)}, which place is the digit ${d[p]} in?`, ans, choices(ans, R.shuffle(PLACE.slice(0, d.length).filter(x => x !== ans))), HP,
-        [`Count places from the right: ${d.map((x, i) => `${x} is ${PLACE[i]}`).reverse().join(', ')}.`, `The ${d[p]} is in the ${ans} place.`]); },
+        [`Name each place, starting from the left: ${d.map((x, i) => `${x} is ${PLACE[i]}`).reverse().join(', ')}.`, `The ${d[p]} is in the ${ans} place.`]); },
     (R, lvl) => { let n, d; do { n = pRand(R, lvl); d = digitsOf(n); } while (new Set(d.filter(x => x)).size < 3);
       const terms = expTerms(n), ans = terms.map(fmt).join(' + '), plain = d.slice().reverse().filter(x => x).join(' + ');
       const shift = d.map((x, i) => i > 0 ? x * POW[i - 1] : x).reverse().filter(x => x).map(fmt).join(' + ');
       const big = terms.map((t, k) => k === 1 ? t * 10 : t).map(fmt).join(' + ');
       return cho(`Which is the expanded form of ${fmt(n)}?`, ans, choices(ans, [plain, shift, big]), 'Expanded form shows what each digit is worth, added together.',
         [d.slice().reverse().map((x, k) => x ? `${x} → ${fmt(x * POW[d.length - 1 - k])}` : null).filter(Boolean).join(', ') + '.', `So the expanded form is ${ans}.`]); },
-    (R, lvl) => { const n = pRand(R, lvl), t = expTerms(n), sh = R.chance(0.5) ? R.shuffle(t.slice()) : t;
+    // two or more parts: a number with one non-zero digit asked "What number is 2,000?"
+    (R, lvl) => { let n, g = 0; do { n = pRand(R, lvl); } while (expTerms(n).length < 2 && g++ < 50); const t = expTerms(n), sh = R.chance(0.5) ? R.shuffle(t.slice()) : t;
       return num(`What number is ${sh.map(fmt).join(' + ')}?`, n, 'Put each part in its place. A missing place gets a 0.', [`Line the parts up by place.`, `${t.map(fmt).join(' + ')} = ${fmt(n)}.`]); },
     (R, lvl) => { const n = pRand(R, lvl);
       return num(`Write this number in standard form: ${words(n)}`, n, 'Read it one part at a time. "Thousand" and "hundred" tell you the place.', [`${words(n)}`, `= ${expanded(n)}`, `= ${fmt(n)}.`]); },
@@ -647,22 +678,23 @@
     (R, lvl) => { const n = (lvl === 1 ? R.int(10, 99) : lvl === 2 ? R.int(100, 999) : R.int(1000, 4999)) * 10;
       return num(`How many tens are in ${fmt(n)}?`, n / 10, 'Every 10 is one ten. How many groups of 10 make the number?', [`10 tens make 100, so count every ten.`, `${fmt(n)} = ${fmt(n / 10)} tens.`, `There are ${fmt(n / 10)} tens.`]); },
     (R, lvl) => { const n = (lvl === 1 ? R.int(1, 9) : lvl === 2 ? R.int(10, 99) : R.int(100, 999)) * 100;
-      return num(`How many hundreds are in ${fmt(n)}?`, n / 100, '10 hundreds make 1 thousand. Count all the hundreds.', [`Each 100 is one hundred.`, `${fmt(n)} = ${fmt(n / 100)} hundreds.`, `There are ${fmt(n / 100)} hundreds.`]); },
+      return num(`How many hundreds are in ${fmt(n)}?`, n / 100, '10 hundreds make 1 thousand. Count all the hundreds.', [`Each 100 is one hundred.`, `${fmt(n)} = ${fmt(n / 100)} ${pl(n / 100, 'hundreds')}.`, `There ${n === 100 ? 'is' : 'are'} ${fmt(n / 100)} ${pl(n / 100, 'hundreds')}.`]); },
     (R, lvl) => { const n = pRand(R, lvl), a = n + 10; return num(`What is 10 more than ${fmt(n)}?`, a, 'Only the tens digit goes up by 1 (unless it is 9, then regroup!).', [`Add 1 ten: ${fmt(n)} + 10.`, `= ${fmt(a)}.`]); },
     (R, lvl) => { const n = pRand(R, lvl), a = n - 10; return num(`What is 10 less than ${fmt(n)}?`, a, 'Take 1 away from the tens digit (if it is 0, regroup).', [`Take away 1 ten: ${fmt(n)} − 10.`, `= ${fmt(a)}.`]); },
-    (R, lvl) => { const n = pRand(R, lvl), a = n + 100; return num(`What number is 100 greater than ${fmt(n)}?`, a, 'Add 1 to the hundreds digit.', [`Add 1 hundred: ${fmt(n)} + 100.`, `= ${fmt(a)}.`]); },
-    (R, lvl) => { const n = pRand(R, lvl), a = n - 100; return num(`Start at ${fmt(n)} and count back 100. What number do you land on?`, a, 'Take 1 from the hundreds digit.', [`Take away 1 hundred: ${fmt(n)} − 100.`, `= ${fmt(a)}.`]); },
+    (R, lvl) => { const n = pRand(R, lvl), a = n + 100; return num(`What number is 100 greater than ${fmt(n)}?`, a, 'Add 1 to the hundreds digit (if it is 9, regroup!).', [`Add 1 hundred: ${fmt(n)} + 100.`, `= ${fmt(a)}.`]); },
+    (R, lvl) => { const n = pRand(R, lvl), a = n - 100; return num(`Start at ${fmt(n)} and count back 100. What number do you land on?`, a, 'Take 1 from the hundreds digit (if it is 0, regroup!).', [`Take away 1 hundred: ${fmt(n)} − 100.`, `= ${fmt(a)}.`]); },
     (R, lvl) => { const n = pRand(R, lvl), a = n + 1000; return num(`Add 1,000 to ${fmt(n)}. What number do you get?`, a, 'Add 1 to the thousands digit (if it is 9, regroup!).', [`Add 1 thousand: ${fmt(n)} + 1,000.`, `= ${fmt(a)}.`]); },
     (R, lvl) => { const m = lvl === 1 ? R.int(1000, 1999) : pRand(R, lvl), a = m - 1000;
       return num(`What number is 1,000 less than ${fmt(m)}?`, a, 'Take 1 from the thousands digit (if it is 0, regroup!).', [`Take away 1 thousand: ${fmt(m)} − 1,000.`, `= ${fmt(a)}.`]); },
-    (R, lvl) => { let n, d, p; do { n = pRand(R, lvl); d = digitsOf(n); p = R.int(0, d.length - 1); } while (d[p] === 0);
+    // two or more parts here too ("☐ = 1,000. What number goes in the box?" was a question)
+    (R, lvl) => { let n, d, p; do { n = pRand(R, lvl); d = digitsOf(n); p = R.int(0, d.length - 1); } while (d[p] === 0 || d.filter(x => x).length < 2);
       const terms = d.map((x, i) => ({ i, v: x * POW[i] })).reverse().filter(t => t.v), v = d[p] * POW[p];
       return num(`${terms.map(t => t.i === p ? '☐' : fmt(t.v)).join(' + ')} = ${fmt(n)}. What number goes in the box?`, v, `Look at the ${PLACE[p]} digit of ${fmt(n)}.`,
         [`The missing part is the ${PLACE[p]} part.`, `The ${PLACE[p]} digit is ${d[p]}.`, `${d[p]} ${pl(d[p], PLACE[p])} = ${fmt(v)}.`]); },
     (R, lvl) => { const th = lvl === 1 ? 0 : R.int(1, 8), big = R.pick([1, 2]), h = big === 2 ? R.int(10, 19) : R.int(lvl === 1 ? 1 : 0, 9), t = big === 1 ? R.int(10, 19) : R.int(0, 9), o = R.int(0, 9), n = th * 1000 + h * 100 + t * 10 + o;
       const lead = th ? `${th} ${pl(th, 'thousands')}, ` : '';
-      return num(`What number is ${lead}${h} hundreds, ${t} tens, and ${o} ones?`, n, big === 2 ? `${h} hundreds is more than 9. 10 hundreds make 1 thousand.` : `${t} tens is more than 9. 10 tens make 1 hundred.`,
-        [th ? `${th} ${pl(th, 'thousands')} = ${fmt(th * 1000)}.` : `Find each part.`, `${h} hundreds = ${fmt(h * 100)} and ${t} tens = ${t * 10}.`, `Add: ${th ? fmt(th * 1000) + ' + ' : ''}${fmt(h * 100)} + ${t * 10} + ${o} = ${fmt(n)}.`]); },
+      return num(`What number is ${lead}${h} ${pl(h, 'hundreds')}, ${t} ${pl(t, 'tens')}, and ${o} ${pl(o, 'ones')}?`, n, big === 2 ? `${h} hundreds is more than 9. 10 hundreds make 1 thousand.` : `${t} tens is more than 9. 10 tens make 1 hundred.`,
+        [th ? `${th} ${pl(th, 'thousands')} = ${fmt(th * 1000)}.` : `Find each part.`, `${h} ${pl(h, 'hundreds')} = ${fmt(h * 100)} and ${t} ${pl(t, 'tens')} = ${t * 10}.`, `Add: ${th ? fmt(th * 1000) + ' + ' : ''}${fmt(h * 100)} + ${t * 10} + ${o} = ${fmt(n)}.`]); },
     (R, lvl) => { const n = pRand(R, lvl), d = digitsOf(n), parts = R.shuffle(d.map((x, i) => `${x} ${pl(x, PLACE[i])}`));
       return num(`I have ${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}. What number am I?`, n, 'Put each digit in its own place. The order of the clues does not matter.',
         [`Sort by place: ${unitForm(n)}.`, `The number is ${fmt(n)}.`]); },
@@ -674,7 +706,7 @@
     (R, lvl) => { const dg = lvl === 1 ? 3 : 4, v = R.int(1, 9); const mk = pos => { let n, d; do { n = R.int(POW[dg - 1], POW[dg] - 1); d = digitsOf(n); } while (d[pos] !== v || d.filter((x, i) => x === v && i !== pos).length); return n; };
       const ans = mk(2), others = [0, 1, 3].filter(p => p < dg).map(mk);
       while (others.length < 3) others.push(mk(R.pick([0, 1])));
-      return cho(`Which number has a ${v} in the hundreds place?`, fmt(ans), choices(fmt(ans), others.map(fmt)), 'The hundreds place is the third digit from the right.',
+      return cho(`Which number has the digit ${v} in the hundreds place?`, fmt(ans), choices(fmt(ans), others.map(fmt)), 'The hundreds place is the third digit from the right.',
         [`Look at the third digit from the right in each number.`, `In ${fmt(ans)}, the ${v} is in the hundreds place.`]); },
     (R, lvl) => { let n, d; do { n = pRand(R, lvl); d = digitsOf(n); } while (new Set(d).size < d.length);
       const ans = unitForm(n), rev = d.slice().reverse(), sh = d.map((x, i) => `${x} ${pl(x, PLACE[(i + 1) % d.length])}`).reverse().join(', ');
@@ -702,9 +734,14 @@
     return (R, lvl) => { const P = eP(R, lvl), [a, b] = ePair(R, lvl, P, add), A = nm(R);
       return num(qf(a, b, pw(P), A), est(a, b, P, add), eH(P, add), eSteps(a, b, P, add), unit ? { unit } : {}); };
   }
+  // The question never names the place, so a "No" value misses by 3 to 5 of the numbers' LEADING place: it missed by 3 to 5
+  // of P, and "Is 1,100 a reasonable answer for 323 + 817?" was "No" by tens although 300 + 800 is 1,100. A "Yes" pair is
+  // drawn again while the estimate is more than a quarter away from the exact answer ("9 is close to 100" was a step).
   function eReason(addIn, wording){
-    return (R, lvl) => { const add = addIn === 'any' ? R.chance(0.5) : addIn, P = eP(R, lvl), [a, b] = ePair(R, lvl, P, add), ex = add ? a + b : a - b, E = est(a, b, P, add), A = nm(R), ok = R.chance(0.5), s = add ? '+' : '−';
-      let x = ex; if (!ok){ const k = R.pick([3, 4, 5]) * P; x = (ex - k > 0 && R.chance(0.5)) ? ex - k : ex + k; }
+    return (R, lvl) => { const add = addIn === 'any' ? R.chance(0.5) : addIn, P = eP(R, lvl), ok = R.chance(0.5), A = nm(R), s = add ? '+' : '−';
+      let a, b, ex, E, g = 0;
+      do { [a, b] = ePair(R, lvl, P, add); ex = add ? a + b : a - b; E = est(a, b, P, add); } while (ok && 4 * Math.abs(E - ex) > ex && g++ < 60);
+      let x = ex; if (!ok){ const k = R.pick([3, 4, 5]) * POW[String(Math.max(a, b)).length - 1]; x = (ex - k > 0 && R.chance(0.5)) ? ex - k : ex + k; }
       return cho(wording(a, b, x, s, A), ok ? 'Yes' : 'No', YN, `Estimate first: round each number to the nearest ${pw(P)}. Is the answer close to your estimate?`,
         [...eSteps(a, b, P, add).slice(0, 3), ok ? `${fmt(x)} is close to ${fmt(E)}, so it is reasonable.` : `${fmt(x)} is far from ${fmt(E)}, so it is NOT reasonable.`]); };
   }
@@ -715,12 +752,13 @@
     eReason(false, (a, b, x) => `Is ${fmt(x)} a reasonable answer for ${fmt(a)} − ${fmt(b)}?`),
     eReason('any', (a, b, x, s, A) => `${A} says ${fmt(a)} ${s} ${fmt(b)} = ${fmt(x)}. Use an estimate: does that answer make sense?`),
     (R, lvl) => { const P = eP(R, lvl), [a, b] = ePair(R, lvl, P, true), E = est(a, b, P, true);
-      return cho(`Which is the best estimate of ${fmt(a)} + ${fmt(b)}? (Round to the nearest ${pw(P)}.)`, fmt(E), nch(E, [E + P, E - P, est(a, b, P === 10 ? 100 : P === 100 ? 1000 : 100, true), E + 2 * P], [P, 2 * P]), eH(P, true), eSteps(a, b, P, true)); },
+      return cho(`Round each number to the nearest ${pw(P)}, then add. What is the estimate of ${fmt(a)} + ${fmt(b)}?`, fmt(E), nch(E, [E + P, E - P, est(a, b, P === 10 ? 100 : P === 100 ? 1000 : 100, true), E + 2 * P], [P, 2 * P]), eH(P, true), eSteps(a, b, P, true)); },
     eCtx(true, (a, b, W, A) => `${A} read ${fmt(a)} pages one month and ${fmt(b)} pages the next month. About how many pages did ${A} read in all? Round each number to the nearest ${W}.`, 'pages'),
     eCtx(false, (a, b, W) => `A stadium has ${fmt(a)} seats. ${fmt(b)} seats are filled. About how many seats are empty? Round each number to the nearest ${W}.`, 'seats'),
-    eCtx(false, (a, b, W) => `A truck drove ${fmt(a)} miles and a car drove ${fmt(b)} miles. About how many more miles did the truck drive? Round to the nearest ${W}.`, 'miles'),
-    eCtx(true, (a, b, W) => `A game costs $${fmt(a)} and a book costs $${fmt(b)}. About how many dollars do they cost together? Round each price to the nearest ${W}.`, 'dollars'),
-    eCtx(false, (a, b, W) => `A family's trip is ${fmt(a)} miles long. They have driven ${fmt(b)} miles. About how many miles are left? Round to the nearest ${W}.`, 'miles'),
+    eCtx(false, (a, b, W) => `A truck drove ${fmt(a)} miles and a car drove ${fmt(b)} miles. About how many more miles did the truck drive? Round each number to the nearest ${W}.`, 'miles'),
+    // the things bought follow the size of the prices (level 3 had "A game costs $4,243")
+    eCtx(true, (a, b, W) => `${a < 100 ? 'A game costs' : a < 1000 ? 'A bike costs' : "A family's plane tickets cost"} $${fmt(a)} and ${a < 100 ? 'a book costs' : a < 1000 ? 'a TV costs' : 'their hotel costs'} $${fmt(b)}. About how many dollars do they cost together? Round each price to the nearest ${W}.`, 'dollars'),
+    eCtx(false, (a, b, W) => `A family's trip is ${fmt(a)} miles long. They have driven ${fmt(b)} miles. About how many miles are left? Round each number to the nearest ${W}.`, 'miles'),
     (R, lvl) => { const P = eP(R, lvl), add = R.chance(0.5), [a, b] = ePair(R, lvl, P, add), A = nm(R), ra = roundTo(a, P), rb = roundTo(b, P), E = add ? ra + rb : ra - rb, s = add ? '+' : '−';
       return num(`${A} rounded ${fmt(a)} to ${fmt(ra)} and ${fmt(b)} to ${fmt(rb)}. What is ${A}'s estimate of ${fmt(a)} ${s} ${fmt(b)}?`, E, `Use the rounded numbers: ${fmt(ra)} ${s} ${fmt(rb)}.`,
         [`Use the rounded numbers.`, `${fmt(ra)} ${s} ${fmt(rb)} = ${fmt(E)}.`]); },
@@ -741,7 +779,8 @@
         [...addSteps(a, b), `${fmt(a)} + ${fmt(b)} = ${fmt(a + b)}, which is close to ${fmt(E)} ✓`]); },
     (R, lvl) => { const P = eP(R, lvl), [a, b] = ePair(R, lvl, P, true), A = nm(R), s = a + b; let Mn = Math.round((s + (R.chance(0.5) ? 1 : -1) * R.int(P, 3 * P)) / P) * P; if (Mn <= 0 || Mn === s) Mn = s + P;
       const ok = Mn >= s;
-      return cho(`${A} has $${fmt(Mn)}. Does ${A} have enough money to buy a scooter for $${fmt(a)} and a helmet for $${fmt(b)}?`, ok ? 'Yes' : 'No', YN, 'Estimate the total cost, then check it exactly.',
+      const buy = a < 100 ? `${A} has $${fmt(Mn)}. Does ${A} have enough money to buy a scooter for $${fmt(a)} and a helmet for $${fmt(b)}?` : a < 1000 ? `${A} has $${fmt(Mn)}. Does ${A} have enough money to buy a bike for $${fmt(a)} and a tablet for $${fmt(b)}?` : `${A}'s family has $${fmt(Mn)}. Do they have enough money to buy a used car for $${fmt(a)} and a boat for $${fmt(b)}?`;
+      return cho(buy, ok ? 'Yes' : 'No', YN, 'Estimate the total cost, then check it exactly.',
         [...eSteps(a, b, P, true).slice(0, 3), `Exact cost: ${fmt(a)} + ${fmt(b)} = ${fmt(s)} dollars.`, ok ? `$${fmt(Mn)} is enough. Yes!` : `$${fmt(Mn)} is not enough. No.`]); },
     (R, lvl) => { const P = eP(R, lvl), A = nm(R); let a, b, X, E, g = 0;
       do { [a, b] = ePair(R, lvl, P, true); E = est(a, b, P, true); X = Math.floor(a / P) * P + Math.floor(b / P) * P; if (X === E) X = Math.ceil(a / P) * P + Math.ceil(b / P) * P; } while (X === E && g++ < 50);
@@ -753,10 +792,10 @@
       return num(`Estimate ${fmt(a)} + ${fmt(b)} − ${fmt(c)} by rounding each number to the nearest ${pw(P)}.`, E, `Round all three numbers first. Then add the first two and subtract the third.`,
         [`Round: ${fmt(roundTo(a, P))}, ${fmt(roundTo(b, P))}, ${fmt(roundTo(c, P))}.`, `${fmt(roundTo(a, P))} + ${fmt(roundTo(b, P))} = ${fmt(roundTo(a, P) + roundTo(b, P))}.`, `${fmt(roundTo(a, P) + roundTo(b, P))} − ${fmt(roundTo(c, P))} = ${fmt(E)}.`]); },
     (R, lvl) => { const P = eP(R, lvl), a = eNum(R, lvl, P), b = eNum(R, lvl, P), c = eNum(R, lvl, P), E = roundTo(a, P) + roundTo(b, P) + roundTo(c, P);
-      return num(`A school has ${fmt(a)} first graders, ${fmt(b)} second graders, and ${fmt(c)} third graders. About how many students is that? Round each number to the nearest ${pw(P)}.`, E, `Round all three numbers to the nearest ${pw(P)}, then add.`,
+      return num(`${a < 100 ? 'A school has' : a < 1000 ? "A town's schools have" : "A city's schools have"} ${fmt(a)} first graders, ${fmt(b)} second graders, and ${fmt(c)} third graders. About how many students is that? Round each number to the nearest ${pw(P)}.`, E, `Round all three numbers to the nearest ${pw(P)}, then add.`,
         [`Round: ${fmt(roundTo(a, P))}, ${fmt(roundTo(b, P))}, ${fmt(roundTo(c, P))}.`, `${fmt(roundTo(a, P))} + ${fmt(roundTo(b, P))} + ${fmt(roundTo(c, P))} = ${fmt(E)}.`, `About ${fmt(E)} students.`], { unit:'students' }); },
     (R, lvl) => { const P = eP(R, lvl), [a, b] = ePair(R, lvl, P, false), E = est(a, b, P, false);
-      return cho(`Which is the best estimate of ${fmt(a)} − ${fmt(b)}? (Round to the nearest ${pw(P)}.)`, fmt(E), nch(E, [E + P, E - P, roundTo(a, P) + roundTo(b, P), E + 2 * P], [P, 2 * P]), eH(P, false), eSteps(a, b, P, false)); }
+      return cho(`Round each number to the nearest ${pw(P)}, then subtract. What is the estimate of ${fmt(a)} − ${fmt(b)}?`, fmt(E), nch(E, [E + P, E - P, roundTo(a, P) + roundTo(b, P), E + 2 * P], [P, 2 * P]), eH(P, false), eSteps(a, b, P, false)); }
   ];
   M['g3.estimate'] = { name:'Estimate sums & differences', unit:'g3u2', gen(R, lvl){ return R.pick(ESTIMATE)(R, lvl); } };
 })();

@@ -9,7 +9,7 @@
   const eBack = t => { t = clamp(t, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
   const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const mkCanvas = (w, h, d) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * d)); c.height = Math.max(1, Math.round(h * d)); const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); return [c, x]; };
-  const rrPath = (x, X, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); x.beginPath(); x.moveTo(X + r, y); x.arcTo(X + w, y, X + w, y + h, r); x.arcTo(X + w, y + h, X, y + h, r); x.arcTo(X, y + h, X, y, r); x.arcTo(X, y, X + w, y, r); x.closePath(); };
+  const rrPath = (x, X, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); x.beginPath(); x.moveTo(X + r, y); x.arcTo(X + w, y, X + w, y + h, r); x.arcTo(X + w, y + h, X, y + h, r); x.arcTo(X, y + h, X, y, r); x.arcTo(X, y, X + w, y, r); x.closePath(); };
   // a soft blurred blob of a path (a cast shadow); canvas filters are not on every iPad, so this uses an offset shadow
   const soft = (x, d, blur, col, path) => { x.save(); x.shadowColor = col; x.shadowBlur = blur * d; x.shadowOffsetX = 10000 * d; x.translate(-10000, 0); x.fillStyle = '#000'; path(); x.fill(); x.restore(); };
   // wood: a gradient plank with grain lines and a knot or two (drawn once into a cached layer)
@@ -68,7 +68,7 @@
     const btn = (cls, txt, fn) => { const b = mk('button', cls, txt); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
     let countRaf = 0;
     const open = () => { cancelAnimationFrame(countRaf); ov.innerHTML = ''; ov.style.display = 'flex'; const c = mk('div', 'bbcard'); ov.appendChild(c); return c; };
-    const seg = (g, onPaint) => {
+    const seg = g => {
       const wrap = mk('div', ''); wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:center';
       wrap.appendChild(mk('div', 'bblab', g.label)); const row = mk('div', 'bbseg');
       const bs = g.options.map(o => { const b = btn('', o.label, () => { g.value = o.value; paint(); if (g.onChange) g.onChange(o.value); }); row.appendChild(b); return [b, o.value]; });
@@ -120,7 +120,6 @@
         if (o.menu) c.appendChild(btn('bb2nd', 'Change players', o.menu));
       },
       hide(){ cancelAnimationFrame(countRaf); ov.style.display = 'none'; ov.innerHTML = ''; },
-      isOpen: () => ov.style.display !== 'none',
       kill(){ cancelAnimationFrame(countRaf); }
     };
     return ui;
@@ -219,8 +218,7 @@
     k.clearTimers = () => { tms.forEach(clearTimeout); tms.clear(); };
     k.pt = e => { const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
     k.ui = bbUI(el, api);
-    k.hideMenu = () => k.ui.hide(); k.menuOpen = () => k.ui.isOpen();
-    k.rr = (x, y, w, h, r) => rrPath(cx, x, y, w, h, r);
+    k.hideMenu = () => k.ui.hide();
     k.pill = (label, value, X, y, align, dot, size, extra) => pill(cx, X, y, label, value, align, dot, size, extra);
     k.cleanup = () => { dead = true; cancelAnimationFrame(raf); frameFn = null; k.clearTimers(); k.ui.kill(); offs.forEach(f => f()); offs.length = 0; if (ro) ro.disconnect(); el.innerHTML = ''; };
     size();
@@ -234,7 +232,7 @@
       const COLS = 7, ROWS = 6;
       const DC = [{c:'#ef4444', d:'#991b1b', l:'#fecaca', name:'Red'}, {c:'#facc15', d:'#a16207', l:'#fef9c3', name:'Yellow'}];
       const opt = Object.assign({players:1, level:'easy'}, api.store.get('opts') || {});
-      let state = 'menu', g = [], land = [], turn = 0, starter = 0, wins = [0, 0], games = 0, draws = 0, falling = null, winCells = null, winT = 0, hoverCol = -1, aiHov = {x:3, tgt:3, t:0, on:false};
+      let state = 'menu', g = [], land = [], turn = 0, starter = 0, wins = [0, 0], games = 0, falling = null, winCells = null, winT = 0, hoverCol = -1, aiHov = {x:3, tgt:3, t:0, on:false};
       for (let c = 0; c < COLS; c++){ g.push([]); land.push([]); }
       const names = () => opt.players === 1 ? ['You', 'Computer'] : [api.name || 'Player 1', 'Player 2'];
       function startScreen(){
@@ -243,7 +241,7 @@
         if (opt.players === 1) groups.push({label:'Computer', value:opt.level, options:[{label:'Easy', value:'easy'}, {label:'Medium', value:'medium'}, {label:'Hard', value:'hard'}], onChange:v => { opt.level = v; }});
         k.ui.title({icon:'🔴🟡', name:'Four in a Row', howIcon:'⬇️', how:'Tap a column to drop a disc. Connect four! Best of 3.', bestUnit:'wins', mode:{value:opt.players, onChange:v => { opt.players = v; startScreen(); }}, groups, onPlay:beginMatch});
       }
-      function beginMatch(){ api.store.set('opts', opt); discS = [0, 1].map(who => discSprite(who, G.cs)); wins = [0, 0]; games = 0; draws = 0; starter = 0; k.hideMenu(); newGame(); }
+      function beginMatch(){ api.store.set('opts', opt); discS = [0, 1].map(who => discSprite(who, G.cs)); wins = [0, 0]; games = 0; starter = 0; k.hideMenu(); newGame(); }
       function newGame(){ g = []; land = []; for (let c = 0; c < COLS; c++){ g.push([]); land.push([]); } turn = starter; winCells = null; falling = null; state = 'play'; aiHov.on = false; maybeAI(); }
       const at = (b, c, r) => (c >= 0 && c < COLS && r >= 0 && r < ROWS && b[c][r] != null) ? b[c][r] : -1;
       function fourAt(b, c, r){ const who = b[c][r]; for (const [dc, dr] of [[1,0],[0,1],[1,1],[1,-1]]){ const cells = [[c, r]]; for (let s = 1; at(b, c + dc * s, r + dr * s) === who; s++) cells.push([c + dc * s, r + dr * s]); for (let s = 1; at(b, c - dc * s, r - dr * s) === who; s++) cells.push([c - dc * s, r - dr * s]); if (cells.length >= 4) return cells; } return null; }
@@ -260,27 +258,31 @@
         turn = 1 - turn; maybeAI();
       }
       function endGame(who){
-        state = 'over'; games++; winT = k.now; if (who >= 0) wins[who]++; else draws++;
+        state = 'over'; games++; winT = k.now; if (who >= 0) wins[who]++;
         if (who >= 0){
           k.after(250, () => { J.pause(0.1); J.shake(7); J.flash(0.35, '#fff7d6'); const m = winMid(); J.text('+1', m.x, m.y, {size:50, col:'#fde047', tx:k.W / 2, ty:30, life:1.3});
             winCells.forEach(([c, r]) => { const p = cellXY(c, r); J.burst(p.x, p.y, 10, ['#fde047', '#fff', DC[who].l], 'star', 280, 0.9); }); });
         } else J.text('Board full!', k.W / 2, G.y + G.cs * 3, {size:48, col:'#e2e8f0', life:1.3});
         const done = wins[0] >= 2 || wins[1] >= 2 || games >= 3;
+        // A match is saved the moment it is decided; only its card waits. Saved inside the timer, a child who left in
+        // those 1.7 s lost the match: not counted, and not recorded as a best.
+        const res = done && opt.players === 1 ? saveQuiet(api, wins[0], false) : null;
         k.after(1700, () => {
           const [a, b] = names();
-          if (done){ matchOver(); return; }
+          if (done){ matchOver(res); return; }
           starter = 1 - starter;
           const head = who < 0 ? 'Board full: a tie!' : who === 0 ? (opt.players === 1 ? 'You win this game!' : a + ' wins this game!') : (opt.players === 1 ? 'The computer wins this game' : b + ' wins this game!');
           k.ui.between({icon:who < 0 ? '🤝' : who === 0 ? '🎉' : (opt.players === 1 ? '🤖' : '🎉'), title:head, vs:[{text:a + ' ' + wins[0], color:'#fca5a5'}, {text:wins[1] + ' ' + b, color:'#fde68a'}], sub:'Game ' + (games + 1) + ' of 3 is next', onGo:() => { k.hideMenu(); newGame(); }});
         });
       }
-      function matchOver(){
+      function matchOver(res){
         state = 'end'; const [a, b] = names(), won = wins[0] > wins[1];
         const head = won ? (opt.players === 1 ? 'You won the match!' : a + ' wins the match!') : wins[1] > wins[0] ? (opt.players === 1 ? 'The computer won this time' : b + ' wins the match!') : 'The match is a tie!';
         const vs = [{text:a + ' ' + wins[0], color:'#fca5a5'}, {text:wins[1] + ' ' + b, color:'#fde68a'}];
         if (opt.players === 1){
           const stars = wins[0] >= 2 ? (wins[1] === 0 ? 3 : 2) : wins[0] >= 1 ? 1 : 0;
-          const res = saveQuiet(api, wins[0], won); if (won && !res.isBest) api.confetti(50);
+          // a won match gets confetti: the shell's on a new best (held back when it was saved), the game's own otherwise
+          if (won) api.confetti(res.isBest ? 60 : 50);
           k.ui.end({icon:won ? '🏆' : wins[0] === wins[1] ? '🤝' : '🤖', title:head, stars, score:wins[0], scoreLabel:'Your wins', res, vs, again:beginMatch, menu:startScreen});
         } else { if (wins[0] !== wins[1]) api.confetti(50); k.ui.end({icon:wins[0] === wins[1] ? '🤝' : '🏆', title:head, vs, again:beginMatch, menu:startScreen}); }
       }
@@ -384,8 +386,6 @@
       k.on(k.cv, 'pointerup', e => { if (!down) return; down = false; if (!human()) return; const c = colAt(k.pt(e)); if (c >= 0) drop(c); });
       k.on(k.cv, 'pointercancel', () => { down = false; });
       k.on(k.cv, 'pointerleave', () => { if (!down) hoverCol = -1; });
-      el._st = () => state;
-      el._test = () => { const r = k.cv.getBoundingClientRect(); return human() ? legal(g).map(c => ({col:c, x:r.left + G.x + (c + 0.5) * G.cs, y:r.top + G.y + G.cs * 2})) : []; };
       function disc(x, y, who, sx, sy, alpha){ const s = G.cs; cx.globalAlpha = alpha == null ? 1 : alpha; cx.drawImage(discS[who], x - s * sx / 2, y - s * sy / 2 + (1 - sy) * s * 0.35, s * sx, s * sy); cx.globalAlpha = 1; }
       function update(dt){
         if (falling){ const f = falling; f.v += dt * 42; f.y += f.v * dt; const target = ROWS - 1 - f.r;
@@ -432,7 +432,7 @@
       }
       k.frame(dt => { update(dt); draw(); });
       startScreen();
-      return () => { delete el._test; delete el._st; k.cleanup(); };
+      return () => k.cleanup();
     }
   };
 })();

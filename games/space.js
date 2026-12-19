@@ -201,7 +201,7 @@
   }
   window.BreakGames.space = {
     start(el, api){
-      const F = bbFrame(el, api), RM = F.RM, HEAD = F.HF;
+      const F = bbFrame(el, api), RM = F.RM;
 
       const cv = document.createElement('canvas');
       cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
@@ -214,7 +214,8 @@
         const r = el.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2.5);
         W = Math.max(1, r.width); H = Math.max(1, r.height); cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); cx.setTransform(dpr,0,0,dpr,0,0);
         bg.width = cv.width; bg.height = cv.height; drawStatic();
-        if (g) g.x = Math.max(30, Math.min(W - 30, g.x));
+        // the steering target too: after a turn to a narrower screen the rocket flew back past the edge and stayed there
+        if (g){ g.x = Math.max(30, Math.min(W - 30, g.x)); g.tx = Math.max(26, Math.min(W - 26, g.tx)); }
       };
       const mk = (w, h) => { const c = document.createElement('canvas'), d = Math.min(window.devicePixelRatio || 1, 2.5); c.width = Math.ceil(w*d); c.height = Math.ceil(h*d); const x = c.getContext('2d'); x.scale(d, d); return [c, x]; };
 
@@ -335,7 +336,6 @@
 
       let g = null;
       g = {mode: 'start', x: 0, tx: 0, t: 0, lives: 3, stars: 0, rocks: [], items: [], pops: [], inv: 0, shield: 0, spawnT: 0, itemT: 2, shieldT: 14, shake: 0, endT: 0, streak: 0, streakT: 0, hurt: 0, exT: 0, boom: null};
-      el.__space = g; // read-only peek for automated tests
       size(); window.addEventListener('resize', size);
       g.x = g.tx = W/2;
       const rocketY = () => H - Math.max(80, H*0.15);
@@ -426,7 +426,8 @@
       // Relative drag: the finger can be anywhere, so it never covers the rocket.
       let drag = null;
       const px = e => { const r = cv.getBoundingClientRect(); return e.clientX - r.left; };
-      const down = e => { if (e.button > 0) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} drag = {id: e.pointerId, x0: px(e), r0: g.tx}; };
+      // one finger steers: a second finger took over, and the first then steered nothing until it was lifted
+      const down = e => { if (e.button > 0 || drag) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} drag = {id: e.pointerId, x0: px(e), r0: g.tx}; };
       const move = e => { if (!drag || e.pointerId !== drag.id) return; e.preventDefault(); g.tx = Math.max(26, Math.min(W - 26, drag.r0 + (px(e) - drag.x0)*1.25)); };
       const up = e => { if (drag && e.pointerId === drag.id) drag = null; };
       cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -492,11 +493,12 @@
       }
       const frame = t => {
         if (!alive) return;
+        raf = requestAnimationFrame(frame); // the next frame is asked for first, so one bad frame cannot stop the game for good
         const dt = Math.min(0.05, last ? (t - last)/1000 : 0.016); last = t;
         step(dt);
         if (g.mode === 'crash'){ g.endT -= dt; if (g.endT <= 0) finish(); }
         cx.setTransform(dpr,0,0,dpr,0,0);
-        draw(); raf = requestAnimationFrame(frame);
+        draw();
       };
       startScreen();
       raf = requestAnimationFrame(frame);
@@ -504,7 +506,7 @@
       return () => {
         alive = false; cancelAnimationFrame(raf); window.removeEventListener('resize', size);
         cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
-        F.cleanup(); el.innerHTML = ''; delete el.__space;
+        F.cleanup(); el.innerHTML = '';
       };
     }
   };

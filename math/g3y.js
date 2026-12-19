@@ -23,7 +23,13 @@
     }
     return out;
   }
-  function pl(n, w){ return n === 1 ? w.replace(/ies$/, 'y').replace(/(ch|sh|x)es$/, '$1').replace(/s$/, '') : w; }
+  // singular with 1 ("1 foot", "1 bus"); the words this rule gets wrong are listed by hand
+  const PL1 = { feet:'foot', buses:'bus' };
+  function pl(n, w){ return n === 1 ? (PL1[w] || w.replace(/ies$/, 'y').replace(/(ch|sh|x)es$/, '$1').replace(/s$/, '')) : w; }
+  // "a" or "an" before a word ("an orchard", "an egg carton")
+  const art = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+  // end a sentence after a time such as "9:25 a.m." without a second full stop
+  const dot = s => /\.$/.test(s) ? s : s + '.';
   function cents(c){ return c >= 100 ? '$' + Math.floor(c / 100) + '.' + String(c % 100).padStart(2, '0') : c + '¢'; }
   function dol(c){ return '$' + Math.floor(c / 100) + '.' + String(c % 100).padStart(2, '0'); }
   const cap = s => s[0].toUpperCase() + s.slice(1);
@@ -31,7 +37,7 @@
   const range = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(i); return o; };
   const skip = (f, n) => Array.from({ length:n }, (_, i) => f * (i + 1)).join(', ');
   // a type is a function tagged with the levels it is used at
-  const ALL = [1, 2, 3], L12 = [1, 2], L23 = [2, 3], L1 = [1], L2 = [2], L3 = [3];
+  const ALL = [1, 2, 3], L23 = [2, 3], L3 = [3];
   function T(lv, f){ f.lv = lv; return f; }
   function run(types, R, lvl){ const ok = types.filter(t => t.lv.includes(lvl)); return R.pick(ok)(R, lvl); }
   // distractor strings whose value is not the answer's value
@@ -41,7 +47,7 @@
   function factSteps(f, n){
     const p = f * n;
     switch (f){
-      case 0: return [`0 groups of ${n} (or ${n} groups of 0) is nothing at all.`, `Anything times 0 is 0. So the answer is ${p}.`];
+      case 0: return [`0 groups of ${n} (or ${n} ${pl(n, 'groups')} of 0) is nothing at all.`, `Anything times 0 is 0. So the answer is ${p}.`];
       case 1: return [`1 group of ${n} is just ${n}.`, `Anything times 1 stays the same. So the answer is ${p}.`];
       case 2: return [`× 2 is a double.`, `${n} + ${n} = ${p}. So the answer is ${p}.`];
       case 3: return [`× 3 = double, then one more group.`, `Double ${n}: ${n} + ${n} = ${2*n}.`, `One more ${n}: ${2*n} + ${n} = ${p}. So the answer is ${p}.`];
@@ -93,16 +99,18 @@
     T(ALL, (R, l) => { const [x, y] = pair(R, l); return mFact(x, y, `What is ${x} × ${y}?`); }),
     T(ALL, (R, l) => { const [x, y] = pair(R, l); return mFact(x, y, `Solve: ${x} × ${y} = ☐`); }),
     T(ALL, (R, l) => { const [x, y] = pair(R, l); return mFact(x, y, `☐ = ${x} × ${y}. What number goes in the box?`); }),
-    T(ALL, (R, l) => { const [x, y] = pair(R, l, 1); return mFact(x, y, `What is ${x} groups of ${y}?`, { hint:`${x} groups of ${y} means ${x} × ${y}.` }); }),
+    T(ALL, (R, l) => { const [x, y] = pair(R, l, 1); return mFact(x, y, `What is ${x} ${pl(x, 'groups')} of ${y}?`, { hint:`${x} ${pl(x, 'groups')} of ${y} means ${x} × ${y}.` }); }),
     T(ALL, (R, l) => { const [x, y] = pair(R, l); return mFact(x, y, `What is the product of ${x} and ${y}?`, { hint:'Product means the answer when you multiply. ' + mHint(x, y) }); }),
     T(ALL, (R, l) => { let [x, y] = pair(R, l, 1); if (y < 2) [x, y] = [y, x]; if (y < 2) y = 2;
-      return mFact(x, y, `Count by ${y}s, ${x} times. What number do you end on?`, { hint:`Say the ${y}s out loud and keep track on your fingers.`, steps:[`Count by ${y}s: ${skip(y, x)}.`, `That is ${x} counts, so ${x} × ${y} = ${x * y}.`] }); }),
+      return mFact(x, y, `Count by ${y}s, ${x} ${pl(x, 'times')}. What number do you end on?`, { hint:`Say the ${y}s out loud and keep track on your fingers.`, steps:[`Count by ${y}s: ${skip(y, x)}.`, `That is ${x} ${pl(x, 'counts')}, so ${x} × ${y} = ${x * y}.`] }); }),
     T(ALL, (R, l) => { const [x, y] = pair(R, l, 2), c = R.pick(EQ_CTX), A = name(R);
       return mFact(x, y, `${A} has ${x} ${c[0]} with ${y} ${c[1]} in each. How many ${c[1]} are there in all?`, { hint:'Equal groups! How many groups, and how many in each? ' + mHint(x, y), steps:[`${x} groups of ${y} means ${x} × ${y}.`, ...mSteps(x, y)] }); }),
     T(ALL, (R, l) => { const [x, y] = pair(R, l, 1);
-      return mFact(x, y, 'How many dots are in this array? Use multiplication.', { model:{ type:'array', rows:x, cols:y }, hint:'Rows × dots in each row. ' + mHint(x, y), steps:[`There are ${x} rows with ${y} dots in each.`, ...mSteps(x, y)] }); }),
+      return mFact(x, y, 'How many dots are in this array? Use multiplication.', { model:{ type:'array', rows:x, cols:y }, hint:'Rows × dots in each row. ' + mHint(x, y),
+        steps:[x === 1 ? `There is 1 row with ${y} ${pl(y, 'dots')}.` : `There are ${x} rows with ${y} ${pl(y, 'dots')} in each.`, ...mSteps(x, y)] }); }),
+    // the picture draws each group as a box of dots, so the words say "groups", not "circles"
     T(ALL, (R, l) => { let [x, y] = pair(R, l, 2); if (x > 6) [x, y] = [y, x]; if (x > 6) x = 6;
-      return mFact(x, y, 'How many dots are there in all the circles?', { model:{ type:'groups', groups:x, each:y }, hint:'Count one circle. Then think: how many circles?', steps:[`There are ${x} circles with ${y} dots in each.`, ...mSteps(x, y)] }); }),
+      return mFact(x, y, 'How many dots are there in all the groups?', { model:{ type:'groups', groups:x, each:y }, hint:'Count the dots in one group. Then think: how many groups?', steps:[`There are ${x} groups with ${y} dots in each.`, ...mSteps(x, y)] }); }),
     T(ALL, (R, l) => { let [x, y] = pair(R, l, 1); if (x === y) y = y === 10 ? 9 : y + 1; const p = x * y, ans = `${y} × ${x}`;
       return { q:`Which is the same as ${x} × ${y}?`, kind:'choice', a:ans, fact:`${x}x${y}`,
         choices: choices(ans, R.shuffle(notVal(p, [[`${x} + ${y}`, x + y], [`${x} × ${y + 1}`, x * (y + 1)], [`${x + 1} × ${y}`, (x + 1) * y], [`${y} + ${y}`, 2 * y], [`${x} × ${x}`, x * x]]))),
@@ -124,24 +132,24 @@
       return { q:`${f} × ${n} is the same as ${a} × ${n} + ${b} × ${n}. What is ${f} × ${n}?`, kind:'num', a:p, fact:`${f}x${n}`,
         hint:`Find ${a} × ${n} and ${b} × ${n}, then add them.`, steps:[`${a} × ${n} = ${a * n}.`, `${b} × ${n} = ${b * n}.`, `${a * n} + ${b * n} = ${p}. So ${f} × ${n} = ${p}.`] }; }),
     T(ALL, (R, l) => { let [x, y] = pair(R, l, 1); if (y < 2) [x, y] = [y, x]; if (y < 2) y = 2; const A = name(R);
-      return mFact(x, y, `${A} hops by ${y}s on a number line, starting at 0. Where does ${A} land after ${x} hops?`, { hint:`Each hop is ${y}. ${x} hops is ${x} × ${y}.`, steps:[`Hop by ${y}s: ${skip(y, x)}.`, `${x} hops of ${y} is ${x} × ${y} = ${x * y}.`] }); }),
+      return mFact(x, y, `${A} hops by ${y}s on a number line, starting at 0. Where does ${A} land after ${x} ${pl(x, 'hops')}?`, { hint:`Each hop is ${y}. ${x} ${pl(x, 'hops')} is ${x} × ${y}.`, steps:[`Hop by ${y}s: ${skip(y, x)}.`, `${x} ${pl(x, 'hops')} of ${y} is ${x} × ${y} = ${x * y}.`] }); }),
     T(ALL, (R, l) => { const [x, y] = pair(R, l, 2), it = R.pick(['stickers','erasers','pencils','bookmarks','stamps']);
       return mFact(x, y, `${cap(it)} cost ${y}¢ each. How much do ${x} ${it} cost?`, { unit:'¢', hint:`${x} ${it} at ${y}¢ each is ${x} × ${y}.` }); }),
     T(ALL, (R, l) => { const [p, d, q] = dpair(R, l); return dFact(p, d, q, `What is ${p} ÷ ${d}?`); }),
     T(ALL, (R, l) => { const [p, d, q] = dpair(R, l); return dFact(p, d, q, `Solve: ${p} ÷ ${d} = ☐`); }),
-    T(ALL, (R, l) => { const [p, d, q] = dpair(R, l, 1); return dFact(p, d, q, `How many ${d}s are in ${p}?`, { hint:`Count by ${d}s until you reach ${p}. How many counts?`, steps:[`Count by ${d}s: ${skip(d, q)}.`, `That is ${q} counts.`, `So ${p} ÷ ${d} = ${q}.`] }); }),
+    T(ALL, (R, l) => { const [p, d, q] = dpair(R, l, 1); return dFact(p, d, q, `How many ${d}s are in ${p}?`, { hint:`Count by ${d}s until you reach ${p}. How many counts?`, steps:[`Count by ${d}s: ${skip(d, q)}.`, `That is ${q} ${pl(q, 'counts')}.`, `So ${p} ÷ ${d} = ${q}.`] }); }),
     T(ALL, (R, l) => { const [p, d, q] = dpair(R, l); return dFact(p, d, q, `${d} × ☐ = ${p}. What number goes in the box?`, { hint:`What number times ${d} makes ${p}?` }); }),
     T(ALL, (R, l) => { const [p, d, q] = dpair(R, l); return dFact(p, d, q, `☐ × ${d} = ${p}. What number goes in the box?`, { hint:`Think: ${p} ÷ ${d}.` }); }),
     T(ALL, (R, l) => { const [p, d, q] = dpair(R, l, 1); const D = Math.max(2, d), P = D * q, it = R.pick(SHARE_CTX);
       return dFact(P, D, q, `${P} ${it} are shared equally by ${D} friends. How many ${it} does each friend get?`, { hint:`Sharing equally means divide: ${P} ÷ ${D}.`, steps:[`Share ${P} into ${D} equal groups: ${P} ÷ ${D}.`, `Think: ${D} × ? = ${P}.`, `${D} × ${q} = ${P}, so each friend gets ${q}.`] }); }),
     T(ALL, (R, l) => { const [p, d, q] = dpair(R, l, 1); const D = Math.max(2, d), P = D * q, c = R.pick(TEAM_CTX);
-      return dFact(P, D, q, `${P} ${c[0]} get into ${c[1]} of ${D}. How many ${c[1]} are there?`, { hint:`How many groups of ${D} fit in ${P}?`, steps:[`Groups of ${D}: ${P} ÷ ${D}.`, `Count by ${D}s to ${P}: ${skip(D, q)}.`, `That is ${q} ${c[1]}.`] }); }),
+      return dFact(P, D, q, `${P} ${c[0]} get into ${c[1]} of ${D}. How many ${c[1]} are there?`, { hint:`How many groups of ${D} fit in ${P}?`, steps:[`Groups of ${D}: ${P} ÷ ${D}.`, `Count by ${D}s to ${P}: ${skip(D, q)}.`, `That is ${q} ${pl(q, c[1])}.`] }); }),
     T(ALL, (R, l) => { const [p, d, q] = dpair(R, l, 1);
       return { q:`☐ ÷ ${d} = ${q}. What number goes in the box?`, kind:'num', a:p, fact:`${p}/${d}`, hint:`Undo the division: multiply ${q} × ${d}.`,
         steps:[`If ☐ ÷ ${d} = ${q}, then ☐ = ${q} × ${d}.`, `${q} × ${d} = ${p}.`, `So the box is ${p}.`] }; }),
     T(ALL, (R, l) => { let [p, d, q] = dpair(R, l, 1); if (d === q) { q = q === 10 ? 9 : q + 1; p = d * q; } const ans = `${p} ÷ ${d} = ${q}`;
       return { q:`Which fact is in the same fact family as ${d} × ${q} = ${p}?`, kind:'choice', a:ans, fact:`${p}/${d}`,
-        choices: choices(ans, [`${p} ÷ ${q} = ${d + 1}`, `${d} + ${q} = ${d + q}`, `${p} − ${d} = ${p - d}`, `${p} ÷ ${d} = ${q + 1}`]),
+        choices: choices(ans, [`${p} ÷ ${q} = ${d + 1}`, `${d} + ${q} = ${d + q}`, `${p} − ${d} = ${p - d}`]),
         hint:'A fact family uses the same three numbers. Two multiply, two divide.',
         steps:[`The three numbers are ${d}, ${q} and ${p}.`, `${d} × ${q} = ${p}, so ${p} ÷ ${d} = ${q}.`, `The match is ${ans}.`] }; }),
     T(ALL, (R, l) => { const [p, d, q] = dpair(R, l); return dFact(p, d, q, `What number times ${d} equals ${p}?`); }),
@@ -154,7 +162,7 @@
   function gdims(R, l){ return l === 1 ? [R.int(2, 5), R.int(2, 5)] : l === 2 ? [R.int(2, 6), R.int(2, 8)] : [R.int(3, 6), R.int(3, 9)]; }
   const ARR_CTX = [['garden','rows','tomato plants'], ['wall','rows','tiles'], ['sheet of stamps','rows','stamps'], ['box of chocolates','rows','chocolates'],
     ['muffin pan','rows','cups'], ['parking lot','rows','cars'], ['classroom','rows','desks'], ['orchard','rows','apple trees'], ['egg carton','rows','eggs'], ['quilt','rows','squares']];
-  const GRP_CTX = [['plates','cookies'], ['bags','oranges'], ['boxes','pencils'], ['vases','roses'], ['packs','juice boxes'], ['bowls','strawberries'], ['nests','eggs'], ['cars','kids']];
+  const GRP_CTX = [['plates','cookies'], ['bags','oranges'], ['boxes','pencils'], ['vases','roses'], ['packs','juice boxes'], ['bowls','strawberries'], ['nests','eggs'], ['vans','kids']];
   const ARRAYS = [
     T(ALL, (R, l) => { const [r, c] = adims(R, l), p = r * c;
       return { q:'How many dots are in this array?', kind:'num', a:p, model:{ type:'array', rows:r, cols:c }, hint:'Count the dots in one row. Then count how many rows.',
@@ -162,7 +170,7 @@
     T(ALL, (R, l) => { const [g, e] = gdims(R, l), p = g * e;
       return { q:'How many dots are in all the groups?', kind:'num', a:p, model:{ type:'groups', groups:g, each:e }, hint:'Count the dots in one group. Then skip count once for each group.',
         steps:[`${g} groups of ${e} means ${g} × ${e}.`, `Skip count by ${e}: ${skip(e, g)}.`, `${g} × ${e} = ${p} dots.`] }; }),
-    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c++; const p = r * c, ans = `${r} × ${c} = ${p}`;
+    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c = c === 10 ? 9 : c + 1; const p = r * c, ans = `${r} × ${c} = ${p}`;
       return { q:'Which multiplication sentence matches this array?', kind:'choice', a:ans, model:{ type:'array', rows:r, cols:c },
         choices: choices(ans, R.shuffle([`${r} + ${c} = ${r + c}`, `${r} × ${c + 1} = ${r * (c + 1)}`, `${r + 1} × ${c} = ${(r + 1) * c}`, `${r} × ${c - 1} = ${r * (c - 1)}`])),
         hint:'Rows × dots in each row = total. Count carefully!', steps:[`Count the rows: ${r}.`, `Count the dots in one row: ${c}.`, `Rows × dots in a row: ${ans}.`] }; }),
@@ -174,7 +182,7 @@
       return { q:`This array has ${p} dots in ${r} equal rows. How many dots are in each row?`, kind:'num', a:c, model:{ type:'array', rows:r, cols:c }, hint:`Think: ${r} × what = ${p}?`,
         steps:[`Equal rows means divide: ${p} ÷ ${r}.`, `Think multiplication: ${r} × ? = ${p}.`, `${r} × ${c} = ${p}, so there are ${c} in each row.`] }; }),
     T(ALL, (R, l) => { const [r, c] = adims(R, l), p = r * c, x = R.pick(ARR_CTX);
-      return { q:`A ${x[0]} has ${r} rows of ${x[2]}. There are ${c} ${x[2]} in each row. How many ${x[2]} are there?`, kind:'num', a:p,
+      return { q:`${cap(art(x[0]))} has ${r} rows of ${x[2]}. There are ${c} ${x[2]} in each row. How many ${x[2]} are there?`, kind:'num', a:p,
         model: R.chance(0.5) ? { type:'array', rows:r, cols:c } : undefined, hint:'Rows times how many in each row.',
         steps:[`${r} rows of ${c} means ${r} × ${c}.`, ...mSteps(r, c)] }; }),
     T(ALL, (R, l) => { const [g, e] = gdims(R, l), p = g * e, x = R.pick(GRP_CTX);
@@ -184,7 +192,7 @@
       const ds = [`${c} + ${r}`, Array(r).fill(c + 1).join(' + '), r > 2 ? Array(r - 1).fill(c).join(' + ') : Array(r + 1).fill(c).join(' + '), Array(r).fill(c - 1).join(' + ')];
       return { q:'Which addition sentence adds the dots in each row of this array?', kind:'choice', a:ans, model:{ type:'array', rows:r, cols:c }, choices: choices(ans, R.shuffle(ds)),
         hint:'Each row has the same number of dots. Add that number once for every row.', steps:[`Each row has ${c} dots.`, `There are ${r} rows, so add ${c} a total of ${r} times.`, `${ans} = ${p}.`] }; }),
-    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c++;
+    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c = c === 10 ? 9 : c + 1;
       return { q:`An array has ${r} rows of ${c}. If you turn it on its side, it has ${c} rows. How many are in each row now?`, kind:'num', a:r,
         hint:'Turning an array swaps the rows and the columns. The total stays the same.', steps:[`Before: ${r} rows of ${c}, so ${r} × ${c} = ${r * c}.`, `After turning: ${c} rows of ${r}.`, `${c} × ${r} = ${r * c} still, so each row has ${r}.`] }; }),
     T(ALL, (R, l) => { const [r, c] = adims(R, l), p = r * c, it = R.pick(['stickers','stamps','photos','tiles']);
@@ -200,9 +208,9 @@
       const a1 = r1 * c1, a2 = r2 * c2, big = Math.max(a1, a2), sm = Math.min(a1, a2), d = big - sm;
       return { q:`Array A has ${r1} rows of ${c1}. Array B has ${r2} rows of ${c2}. How many more dots does the bigger array have?`, kind:'num', a:d,
         hint:'Find the total in each array first. Then subtract.', steps:[`A: ${r1} × ${c1} = ${a1}.`, `B: ${r2} × ${c2} = ${a2}.`, `${big} − ${sm} = ${d} more dots.`] }; }),
-    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c++; const p = r * c, ans = `${r} rows of ${c}`;
+    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c = c === 10 ? 9 : c + 1; const p = r * c, ans = `${r} rows of ${c}`;
       return { q:`Which array has ${p} dots?`, kind:'choice', a:ans,
-        choices: choices(ans, R.shuffle(notVal(p, [[`${r} rows of ${c + 1}`, r * (c + 1)], [`${r + 1} rows of ${c}`, (r + 1) * c], [`${r - 1} rows of ${c}`, (r - 1) * c], [`${r} rows of ${c - 1}`, r * (c - 1)], [`${r} rows of ${r + c}`, r * (r + c)]]))),
+        choices: choices(ans, R.shuffle(notVal(p, [[`${r} rows of ${c + 1}`, r * (c + 1)], [`${r + 1} rows of ${c}`, (r + 1) * c], [`${r - 1} ${pl(r - 1, 'rows')} of ${c}`, (r - 1) * c], [`${r} rows of ${c - 1}`, r * (c - 1)], [`${r} rows of ${r + c}`, r * (r + c)]]))),
         hint:'Multiply rows × number in each row for each choice.', steps:[`${r} rows of ${c} is ${r} × ${c}.`, `${r} × ${c} = ${p}.`, `So the answer is ${ans}.`] }; }),
     T(ALL, (R, l) => { const [g, e] = gdims(R, l), p = g * e, it = R.pick(['marbles','beads','shells','buttons']);
       return { q:`${p} ${it} are put into ${g} equal groups. How many ${it} are in each group?`, kind:'num', a:e, hint:`Think: ${g} × what = ${p}?`,
@@ -225,7 +233,7 @@
     T(ALL, (R, l) => { let [g, e] = gdims(R, l); g = Math.min(g, 5); const a = (g + 1) * e;
       return { q:'How many dots would there be with one more group just like these?', kind:'num', a, model:{ type:'groups', groups:g, each:e },
         hint:'Find the total now, then add one more group.', steps:[`Now: ${g} × ${e} = ${g * e}.`, `One more group adds ${e}.`, `${g * e} + ${e} = ${a}.`] }; }),
-    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c++; const ans = `${r} rows of ${c} dots`;
+    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c = c === 10 ? 9 : c + 1; const ans = `${r} rows of ${c} dots`;
       return { q:'Which words describe this array?', kind:'choice', a:ans, model:{ type:'array', rows:r, cols:c },
         choices: choices(ans, R.shuffle([`${c} rows of ${r} dots`, `${r} rows of ${c + 1} dots`, `${r + c} dots in one row`])),
         hint:'Rows go across, from left to right. Count the rows, then the dots in one row.', steps:[`Rows go across. There are ${r} rows.`, `Each row has ${c} dots.`, `So it is ${ans}.`] }; })
@@ -241,7 +249,7 @@
   const INVERSE = [
     T(ALL, (R, l) => { const [f, n, p] = ifn(R, l);
       return { q:`${f} × ? = ${p}. What is the missing number?`, kind:'num', a:n, hint:`Count by ${f}s until you reach ${p}. How many jumps?`,
-        steps:[`Count by ${f}s: ${skip(f, n)}.`, `That took ${n} jumps.`, `${f} × ${n} = ${p}, so ? = ${n}.`] }; }),
+        steps:[`Count by ${f}s: ${skip(f, n)}.`, `That took ${n} ${pl(n, 'jumps')}.`, `${f} × ${n} = ${p}, so ? = ${n}.`] }; }),
     T(ALL, (R, l) => { const [f, n, p] = ifn(R, l);
       return { q:`? × ${f} = ${p}. What is the missing number?`, kind:'num', a:n, hint:`Think: ${p} ÷ ${f}.`,
         steps:[`The missing number is a factor. Divide: ${p} ÷ ${f}.`, `${n} × ${f} = ${p}.`, `So ? = ${n}.`] }; }),
@@ -284,7 +292,7 @@
         hint:'Commutative: switch the order. Identity: times 1 stays the same. Zero: times 0 is 0.',
         steps:[k === 0 ? 'The same two factors are just in a different order.' : k === 1 ? 'Multiplying by 1 left the number the same.' : 'Multiplying by 0 made 0.', `That is the ${ans.toLowerCase()}.`] }; }),
     T(ALL, (R, l) => { const n = R.int(2, 10), k = R.int(0, 2), it = R.pick(['cookies','apples','stickers']);
-      if (k === 0) return { q:`${n} ${it} are shared by ${n} friends. How many ${it} does each friend get?`, kind:'num', a:1, hint:'A number divided by itself is 1.', steps:[`${n} ÷ ${n} = 1.`, `Each friend gets 1.`] };
+      if (k === 0) return { q:`${n} ${it} are shared equally by ${n} friends. How many ${it} does each friend get?`, kind:'num', a:1, hint:'A number divided by itself is 1.', steps:[`${n} ÷ ${n} = 1.`, `Each friend gets 1.`] };
       if (k === 1) return { q:`There are 0 ${it} to share with ${n} friends. How many ${it} does each friend get?`, kind:'num', a:0, hint:'0 divided by any number is 0.', steps:[`0 ÷ ${n} = 0.`, `Nobody gets any.`] };
       return { q:`${n} ${it} are all put into 1 basket. How many ${it} are in the basket?`, kind:'num', a:n, hint:'A number divided by 1 stays the same.', steps:[`${n} ÷ 1 = ${n}.`, `All ${n} are in the basket.`] }; }),
     T(ALL, (R, l) => { const [d, q, p] = ifn(R, l), right = R.chance(0.5), w = right ? q : (q === 10 || R.chance(0.5)) && q > 1 ? q - 1 : q + 1, ans = right ? 'Yes' : 'No';
@@ -293,10 +301,9 @@
     T(ALL, (R, l) => { const [d, q, p] = ifn(R, l), A = name(R), ans = `${d} × ${q} = ${p}`;
       return { q:`${A} puts ${p} beads into bags of ${d}. Which multiplication fact helps find how many bags?`, kind:'choice', a:ans,
         choices: choices(ans, R.shuffle([`${d} × ${p} = ${d * p}`, `${d} + ${q} = ${d + q}`, `${d} × ${q + 1} = ${d * (q + 1)}`])),
-        hint:`Bags of ${d}: ${d} times how many bags makes ${p}?`, steps:[`Bags × ${d} = ${p}.`, `${ans}.`, `So there are ${q} bags.`] }; }),
-    T(L23, (R, l) => { let p, a, b, c, x, g = 0;
-      do { p = R.pick(MULTI); const ps = R.shuffle(PAIRS[p].slice()); [a, b] = R.shuffle(ps[0].slice()); [c, x] = R.shuffle(ps[1].slice()); } while ((c === a || c === b) && g++ < 30);
-      if (c === a || c === b) [c, x] = [x, c];
+        hint:`Bags of ${d}: ${d} times how many bags makes ${p}?`, steps:[`Bags × ${d} = ${p}.`, `${ans}.`, q === 1 ? 'So there is 1 bag.' : `So there are ${q} bags.`] }; }),
+    // two different factor pairs of one product never share a factor, so c is never a or b
+    T(L23, (R, l) => { const p = R.pick(MULTI), ps = R.shuffle(PAIRS[p].slice()), [a, b] = R.shuffle(ps[0].slice()), [c, x] = R.shuffle(ps[1].slice());
       return { q:`${a} × ${b} = ${c} × ?`, kind:'num', a:x, hint:`Both sides must be the same number. Find ${a} × ${b} first.`,
         steps:[`${a} × ${b} = ${p}.`, `${c} × ? = ${p}.`, `${c} × ${x} = ${p}, so ? = ${x}.`] }; }),
     T(ALL, (R, l) => { const s = l === 1 ? R.int(1, 5) : R.int(2, 10);
@@ -308,9 +315,9 @@
           hint:'The answer is smaller than the first number. Try each sign.', steps:[`Try ÷: ${p} ÷ ${d} = ${q}. ✓`, `So the sign is ÷.`] };
       let a = d, b = q; if (b < 2) b = 2; const pp = a * b;
       if (a + b === pp) b = 3;
-      return { q:`Which sign goes in the box? ${a} ☐ ${a === d ? b : b} = ${a * b}`, kind:'choice', a:'×', choices:['×','÷','+','−'],
+      return { q:`Which sign goes in the box? ${a} ☐ ${b} = ${a * b}`, kind:'choice', a:'×', choices:['×','÷','+','−'],
         hint:'The answer is bigger than both numbers. Try each sign.', steps:[`Try +: ${a} + ${b} = ${a + b}. Not it.`, `Try ×: ${a} × ${b} = ${a * b}. ✓`, `So the sign is ×.`] }; }),
-    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c++; const p = r * c, ans = `${p} ÷ ${r} = ${c}`;
+    T(ALL, (R, l) => { let [r, c] = adims(R, l); if (r === c) c = c === 10 ? 9 : c + 1; const p = r * c, ans = `${p} ÷ ${r} = ${c}`;
       return { q:`This array shows ${r} × ${c} = ${p}. Which division fact does it also show?`, kind:'choice', a:ans, model:{ type:'array', rows:r, cols:c },
         choices: choices(ans, R.shuffle([`${p} ÷ ${r} = ${c + 1}`, `${p} − ${r} = ${p - r}`, `${c} ÷ ${r} = ${p}`])),
         hint:`Share the ${p} dots into ${r} rows. How many in each row?`, steps:[`${p} dots in ${r} equal rows.`, `Each row has ${c}.`, `So ${ans}.`] }; }),
@@ -377,8 +384,8 @@
       return one(`${A} reads ${f} pages every day. How many pages does ${A} read in ${n} days?`, p, `${f} pages each day for ${n} days.`,
         [`${n} × ${f}.`, `${n} × ${f} = ${p}.`, `${A} reads ${p} pages.`]); }),
     T(ALL, (R, l) => { const [f, n, p] = wfn(R, l);
-      return one(`Each car can take ${f} kids on a field trip. How many cars are needed for ${p} kids?`, n, `How many groups of ${f} make ${p}?`,
-        [`${p} ÷ ${f} = ?`, `${f} × ${n} = ${p}.`, `${n} cars are needed.`]); }),
+      return one(`Each van can take ${f} kids on a field trip. How many vans are needed for ${p} kids?`, n, `How many groups of ${f} make ${p}?`,
+        [`${p} ÷ ${f} = ?`, `${f} × ${n} = ${p}.`, `${n} vans are needed.`]); }),
     T(ALL, (R, l) => { const [f, n, p] = wfn(R, l), A = name(R);
       return one(`${A} cuts a ribbon that is ${p} inches long into pieces that are each ${f} inches long. How many pieces does ${A} get?`, n, `How many ${f}s fit in ${p}?`,
         [`${p} ÷ ${f} = ?`, `${f} × ${n} = ${p}.`, `${A} gets ${n} pieces.`]); }),
@@ -421,7 +428,7 @@
       return one(`${A} has ${a1} boxes with ${b1} toy cars in each. ${B} has ${a2} boxes with ${b2} toy cars in each. How many more toy cars does ${A} have?`, d, 'Find how many each one has. Then subtract.',
         [`${A}: ${a1} × ${b1} = ${a1 * b1}.`, `${B}: ${a2} × ${b2} = ${a2 * b2}.`, `${a1 * b1} − ${a2 * b2} = ${d} more.`]); }),
     T(L3, (R) => { const d = R.int(2, 6), q = R.int(3, 10), k = R.int(1, q - 1), p = d * q;
-      return one(`${p} grapes are shared equally by ${d} kids. Each kid eats ${k} grapes. How many grapes does each kid have left?`, q - k, 'Two steps! Share first, then take away what each kid eats.',
+      return one(`${p} grapes are shared equally by ${d} kids. Each kid eats ${k} ${pl(k, 'grapes')}. How many grapes does each kid have left?`, q - k, 'Two steps! Share first, then take away what each kid eats.',
         [`Step 1: ${p} ÷ ${d} = ${q} each.`, `Step 2: ${q} − ${k} = ${q - k}.`, `Each kid has ${q - k} left.`]); }),
     T(L3, (R) => { const d = R.int(2, 6), g = R.int(2, 9), m = R.int(2, 5), p = d * g, t = g * m;
       return one(`${p} students sit in groups of ${d}. Each group gets ${m} markers. How many markers are needed?`, t, 'Two steps! Find how many groups first. Then find the markers.',
@@ -429,18 +436,18 @@
     T(L3, (R) => { const A = name(R); let n, f, m, g = 0; do { n = R.int(2, 6); f = R.int(2, 10); m = R.int(2, 6); } while (((n * f) % m || (n * f) / m > 10) && g++ < 99);
       if ((n * f) % m) { n = 2; f = 6; m = 3; } const t = n * f, q = t / m;
       return one(`${A} buys ${n} packs of ${f} trading cards. ${A} splits all the cards equally into ${m} piles. How many cards are in each pile?`, q, 'Two steps! Find all the cards first. Then divide.',
-        [`Step 1: ${n} × ${f} = ${t} cards.`, `Step 2: ${t} ÷ ${m} = ${q}.`, `Each pile has ${q} cards.`]); }),
+        [`Step 1: ${n} × ${f} = ${t} cards.`, `Step 2: ${t} ÷ ${m} = ${q}.`, `Each pile has ${q} ${pl(q, 'cards')}.`]); }),
     T(L3, (R) => { const s = R.int(2, 6), b = R.int(2, 6), t = s * 8 + b * 6;
       return one(`A bug box has ${s} spiders and ${b} ants. A spider has 8 legs and an ant has 6 legs. How many legs are in the box?`, t, 'Find the spider legs and the ant legs, then add.',
         [`Spiders: ${s} × 8 = ${s * 8}.`, `Ants: ${b} × 6 = ${b * 6}.`, `${s * 8} + ${b * 6} = ${t} legs.`]); }),
     T(L23, (R) => { const r = R.int(3, 8), c = R.int(3, 6), k = R.int(1, c + 2), t = r * c - k;
-      return one(`A classroom has ${r} rows of ${c} desks. ${k} desks are empty. How many desks have students?`, t, 'Find all the desks first. Then take away the empty ones.',
+      return one(`A classroom has ${r} rows of ${c} desks. ${k} ${pl(k, 'desks')} ${k === 1 ? 'is' : 'are'} empty. How many desks have students?`, t, 'Find all the desks first. Then take away the empty ones.',
         [`Step 1: ${r} × ${c} = ${r * c} desks.`, `Step 2: ${r * c} − ${k} = ${t}.`, `${t} desks have students.`]); }),
     T(L3, (R) => { const A = name(R), f = R.int(3, 10), n = R.int(3, 9), k = R.int(2, f * n - 2), a = f * n - k;
       return one(`${A} saves $${f} each week for ${n} weeks. Then ${A} spends $${k} on a game. How much money is left?`, a, 'Find how much was saved. Then subtract what was spent.',
         [`Step 1: ${n} × $${f} = $${f * n}.`, `Step 2: $${f * n} − $${k} = $${a}.`, `${A} has $${a} left.`], { unit:'dollars' }); }),
     T(L23, (R) => { const A = name(R), x = R.int(1, 5), y = R.int(1, 5), c = R.int(2, 10), t = (x + y) * c;
-      return one(`${A} buys ${x} apples and ${y} pears. Each piece of fruit costs ${c}¢. How much does ${A} spend?`, t, 'Find how many pieces of fruit first. Then multiply by the price.',
+      return one(`${A} buys ${x} ${pl(x, 'apples')} and ${y} ${pl(y, 'pears')}. Each piece of fruit costs ${c}¢. How much does ${A} spend?`, t, 'Find how many pieces of fruit first. Then multiply by the price.',
         [`Step 1: ${x} + ${y} = ${x + y} pieces.`, `Step 2: ${x + y} × ${c}¢ = ${t}¢.`, `${A} spends ${t}¢.`], { unit:'¢' }); }),
     T(L23, (R) => { const n = R.int(5, 12), k = R.int(1, n - 2), f = R.int(2, 6), t = (n - k) * f;
       return one(`There are ${n} kids at a party. ${k} ${k === 1 ? "goes" : "go"} home early. Each kid who stays gets ${f} balloons. How many balloons are given out?`, t, 'Find how many kids stay. Then multiply.',
@@ -452,36 +459,40 @@
   function m10(R, l){ const n = l === 1 ? R.int(1, 5) : R.int(2, 9), t = l === 1 ? R.pick([1,2,3,4,5]) : R.int(2, 9); return [n, t, t * 10, n * t * 10]; }
   const tensSteps = (n, t, m, p) => [`${m} = ${t} ${pl(t, 'tens')}, so this is ${n} × ${t} ${pl(t, 'tens')}.`, `${n} × ${t} = ${n * t}, so it is ${n * t} ${pl(n * t, 'tens')}.`, `${n * t} ${pl(n * t, 'tens')} = ${fmt(p)}.`];
   const tensHint = (n, t, m) => `${m} is ${t} ${pl(t, 'tens')}. Use the fact ${n} × ${t}, then think in tens.`;
-  const M10W = [['boxes of crayons','crayons'], ['packs of paper','sheets'], ['bags of marbles','marbles'], ['rolls of stickers','stickers'], ['cartons of straws','straws'], ['jars of beads','beads']];
+  const tn = k => `${k} ${pl(k, 'tens')}`;
+  // [one, more than one, what is inside]
+  const M10W = [['box of crayons','boxes of crayons','crayons'], ['pack of paper','packs of paper','sheets'], ['bag of marbles','bags of marbles','marbles'], ['roll of stickers','rolls of stickers','stickers'],
+    ['carton of straws','cartons of straws','straws'], ['jar of beads','jars of beads','beads']];
   const MULT10 = [
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l); return { q:`What is ${n} × ${m}?`, kind:'num', a:p, hint:tensHint(n, t, m), steps:tensSteps(n, t, m, p) }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l); return { q:`Solve: ${m} × ${n} = ☐`, kind:'num', a:p, hint:tensHint(n, t, m), steps:tensSteps(n, t, m, p) }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l); return { q:`☐ = ${n} × ${m}. What number goes in the box?`, kind:'num', a:p, hint:tensHint(n, t, m), steps:tensSteps(n, t, m, p) }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l);
-      return { q:`${n} × ☐ = ${fmt(p)}. The missing number is a multiple of 10. What is it?`, kind:'num', a:m, hint:`Think in tens: ${n} × ? tens = ${p / 10} tens.`,
-        steps:[`${fmt(p)} is ${p / 10} tens.`, `${n} × ${t} = ${p / 10}, so it is ${t} tens.`, `${t} tens = ${m}. The box is ${m}.`] }; }),
+      return { q:`${n} × ☐ = ${fmt(p)}. The missing number is a multiple of 10. What is it?`, kind:'num', a:m, hint:`Think in tens: ${n} × ? tens = ${tn(p / 10)}.`,
+        steps:[`${fmt(p)} is ${tn(p / 10)}.`, `${n} × ${t} = ${p / 10}, so it is ${tn(t)}.`, `${tn(t)} = ${m}. The box is ${m}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l);
-      return { q:`☐ × ${m} = ${fmt(p)}. What is the missing number?`, kind:'num', a:n, hint:`Think in tens: ? × ${t} tens = ${p / 10} tens.`,
-        steps:[`${fmt(p)} is ${p / 10} tens and ${m} is ${t} tens.`, `? × ${t} = ${p / 10}.`, `${n} × ${t} = ${p / 10}, so ? = ${n}.`] }; }),
+      return { q:`☐ × ${m} = ${fmt(p)}. What is the missing number?`, kind:'num', a:n, hint:`Think in tens: ? × ${tn(t)} = ${tn(p / 10)}.`,
+        steps:[`${fmt(p)} is ${tn(p / 10)} and ${m} is ${tn(t)}.`, `? × ${t} = ${p / 10}.`, `${n} × ${t} = ${p / 10}, so ? = ${n}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l);
-      return { q:`${n} × ${t} tens = how many tens?`, kind:'num', a:n * t, hint:`Just multiply ${n} × ${t}. The answer is in tens.`,
-        steps:[`${n} × ${t} = ${n * t}.`, `So ${n} × ${t} tens = ${n * t} tens (that is ${fmt(p)}).`] }; }),
+      return { q:`${n} × ${tn(t)} = how many tens?`, kind:'num', a:n * t, hint:`Just multiply ${n} × ${t}. The answer is in tens.`,
+        steps:[`${n} × ${t} = ${n * t}.`, `So ${n} × ${tn(t)} = ${tn(n * t)} (that is ${fmt(p)}).`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l);
       return { q:`Use the fact ${n} × ${t} = ${n * t}. What is ${n} × ${m}?`, kind:'num', a:p, hint:`${m} is 10 times bigger than ${t}, so the answer is 10 times bigger too.`,
-        steps:[`${n} × ${t} = ${n * t}.`, `${m} is ${t} tens, so ${n} × ${m} is ${n * t} tens.`, `${n * t} tens = ${fmt(p)}.`] }; }),
+        steps:[`${n} × ${t} = ${n * t}.`, `${m} is ${tn(t)}, so ${n} × ${m} is ${tn(n * t)}.`, `${tn(n * t)} = ${fmt(p)}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l);
       return { q:`Skip count by ${m}s. What is the ${['','1st','2nd','3rd'][n] || n + 'th'} number you say?`, kind:'num', a:p, hint:`Count by ${m}s: ${m}, ${2 * m}, ${3 * m}...`,
         steps:[`Count by ${m}s: ${skip(m, n).split(', ').map(Number).map(fmt).join(', ')}.`, `The number in place ${n} is ${fmt(p)}.`, `That is ${n} × ${m} = ${fmt(p)}.`] }; }),
     T(ALL, (R, l) => { let [n, t, m, p] = m10(R, l); if (n * t > 20) { n = R.int(1, 4); t = R.int(1, 5); m = t * 10; p = n * m; }
-      return { q:`Each rod is 10. The blocks show ${n} groups of ${m}. What number is that?`, kind:'num', a:p, model:{ type:'blocks', t:n * t },
-        hint:'Count the rods by 10s.', steps:[`${n} groups of ${t} rods = ${n * t} rods.`, `Count by 10s: ${n * t} rods = ${p}.`, `So ${n} × ${m} = ${p}.`] }; }),
+      // the picture is one row of rods (no groups), so the words name the product and the rods
+      return { q:`Each rod is 10. ${n * t === 1 ? 'The rod shows' : 'The rods show'} ${n} × ${m}. What number is that?`, kind:'num', a:p, model:{ type:'blocks', t:n * t },
+        hint:'Count the rods by 10s.', steps:[`${n} × ${m} is ${n} ${pl(n, 'groups')} of ${t} ${pl(t, 'rods')}. That makes ${n * t} ${pl(n * t, 'rods')}.`, `Count by 10s: ${n * t} ${pl(n * t, 'rods')} = ${p}.`, `So ${n} × ${m} = ${p}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l);
       return { q:`Each jump on the number line is ${m}. The dot is after ${n} ${pl(n, 'jumps')} from 0. What number is at the dot?`, kind:'num', a:p,
         model:{ type:'numberline', min:0, max:(n + 1) * m, step:m, label:(n + 1) * m, points:[{ x:p, label:'?' }] },
-        hint:`Count the jumps from 0 to the dot by ${m}s.`, steps:[`Count by ${m}s: ${skip(m, n)}.`, `${n} jumps of ${m} = ${n} × ${m} = ${p}.`] }; }),
+        hint:`Count the jumps from 0 to the dot by ${m}s.`, steps:[`Count by ${m}s: ${skip(m, n)}.`, `${n} ${pl(n, 'jumps')} of ${m} = ${n} × ${m} = ${p}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l), A = name(R), w = R.pick(M10W);
-      return { q:`${A} has ${n} ${w[0]}. Each one has ${m} ${w[1]}. How many ${w[1]} in all?`, kind:'num', a:p, hint:`Multiply ${n} × ${m}. Use the basic fact ${n} × ${t} to help.`,
-        steps:[`${n} groups of ${m}: ${n} × ${m}.`, `${n} × ${t} tens = ${n * t} tens.`, `${n * t} tens = ${fmt(p)} ${w[1]}.`] }; }),
+      return { q:`${A} has ${n} ${n === 1 ? w[0] : w[1]}. ${n === 1 ? 'It has' : 'Each one has'} ${m} ${w[2]}. How many ${w[2]} in all?`, kind:'num', a:p, hint:`Multiply ${n} × ${m}. Use the basic fact ${n} × ${t} to help.`,
+        steps:[`${n} ${pl(n, 'groups')} of ${m}: ${n} × ${m}.`, `${n} × ${tn(t)} = ${tn(n * t)}.`, `${tn(n * t)} = ${fmt(p)} ${w[2]}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l);
       return { q:`A bus holds ${m} people. How many people can ${n} ${pl(n, 'buses')} hold?`, kind:'num', a:p, hint:tensHint(n, t, m), steps:tensSteps(n, t, m, p) }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l), A = name(R);
@@ -493,26 +504,28 @@
       return { q:`Which symbol makes this true?  ${a} × ${b} ☐ ${c} × ${d}`, kind:'choice', a:sym, choices:['<','>','='],
         hint:'Find both products first, then compare.', steps:[`${a} × ${b} = ${fmt(x)}.`, `${c} × ${d} = ${fmt(y)}.`, `So ${a} × ${b} ${sym} ${c} × ${d}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l), ans = fmt(p);
-      return { q:`Which is the product of ${n} × ${m}?`, kind:'choice', a:ans, choices: choices(ans, [fmt(n * t), fmt(p * 10), fmt(n + m), fmt(p + 10), fmt(p - 10)]),
+      // three of five wrong answers, at random: with the same three the right answer was never the biggest or the smallest
+      return { q:`Which is the product of ${n} × ${m}?`, kind:'choice', a:ans, choices: choices(ans, R.shuffle([fmt(n * t), fmt(p * 10), fmt(n + m), fmt(p + 10), fmt(p - 10)])),
         hint:`Do ${n} × ${t}, then make it tens. Don't forget the 0!`, steps:tensSteps(n, t, m, p) }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l), A = name(R), wrong = n * t;
       return { q:`${A} says ${n} × ${m} = ${wrong}. ${A} forgot something. What is the correct answer?`, kind:'num', a:p,
-        hint:`${m} is ${t} tens, so the answer is ${n * t} tens, not ${n * t} ones.`, steps:[`${n} × ${t} = ${n * t}, but ${m} is ${t} tens.`, `So the answer is ${n * t} tens.`, `${n * t} tens = ${fmt(p)}.`] }; }),
+        hint:`${m} is ${tn(t)}, so the answer is ${tn(n * t)}, not ${n * t} ${pl(n * t, 'ones')}.`, steps:[`${n} × ${t} = ${n * t}, but ${m} is ${tn(t)}.`, `So the answer is ${tn(n * t)}.`, `${tn(n * t)} = ${fmt(p)}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l), A = name(R);
       return { q:`${A} has ${fmt(p)} stickers to put on sheets of ${m}. How many sheets does ${A} fill?`, kind:'num', a:n, hint:`How many ${m}s make ${fmt(p)}? Think in tens.`,
-        steps:[`${fmt(p)} is ${p / 10} tens and ${m} is ${t} tens.`, `? × ${t} = ${p / 10}.`, `${n} × ${t} = ${p / 10}, so ${A} fills ${n} sheets.`] }; }),
+        steps:[`${fmt(p)} is ${tn(p / 10)} and ${m} is ${tn(t)}.`, `? × ${t} = ${p / 10}.`, `${n} × ${t} = ${p / 10}, so ${A} fills ${n} ${pl(n, 'sheets')}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l), w = R.pick(M10W), k = Math.max(n, 3);
-      return { q:`The table shows the ${w[1]} in ${w[0]}. Each one holds the same number. How many ${w[1]} are in ${k + 1} ${w[0].split(" ")[0]}?`, kind:'num', a:(k + 1) * m,
-        model:{ type:'table', head:[cap(w[0].split(' ')[0]), cap(w[1])], rows:[[1, m], [2, 2 * m], [3, 3 * m], [k + 1, '?']] },
+      return { q:`The table shows the ${w[2]} in ${w[1]}. Each one holds the same number. How many ${w[2]} are in ${k + 1} ${w[1].split(" ")[0]}?`, kind:'num', a:(k + 1) * m,
+        model:{ type:'table', head:[cap(w[1].split(' ')[0]), cap(w[2])], rows:[[1, m], [2, 2 * m], [3, 3 * m], [k + 1, '?']] },
         hint:`Each one adds ${m}. Look for the pattern.`, steps:[`Each one holds ${m}.`, `${k + 1} × ${m} = ${fmt((k + 1) * m)}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l), ans = `${n} × ${m}`;
       return { q:`Which is equal to ${fmt(p)}?`, kind:'choice', a:ans,
         choices: choices(ans, R.shuffle(notVal(p, [[`${n + 1} × ${m}`, (n + 1) * m], [`${n} × ${m + 10}`, n * (m + 10)], [`${n} × ${t}`, n * t], [`${n} + ${m}`, n + m]]))),
-        hint:'Find each product. Think in tens!', steps:[`${n} × ${m} = ${n} × ${t} tens = ${n * t} tens.`, `${n * t} tens = ${fmt(p)}.`, `So ${ans} = ${fmt(p)}.`] }; }),
-    T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l), ans = `${n} × ${t} = ${n * t}`;
+        hint:'Find each product. Think in tens!', steps:[`${n} × ${m} = ${n} × ${tn(t)} = ${tn(n * t)}.`, `${tn(n * t)} = ${fmt(p)}.`, `So ${ans} = ${fmt(p)}.`] }; }),
+    // n × 10 is itself a basic fact, so m is never 10 here; the false "forgot the zero" fact takes the place of n × 10 = 10n
+    T(ALL, (R, l) => { let [n, t, m, p] = m10(R, l); if (t === 1) { t = R.int(2, 5); m = t * 10; p = n * m; } const ans = `${n} × ${t} = ${n * t}`;
       return { q:`Which basic fact helps you solve ${n} × ${m}?`, kind:'choice', a:ans,
-        choices: choices(ans, R.shuffle([`${n} + ${t} = ${n + t}`, `${n} × 10 = ${n * 10}`, `${t} × ${t} = ${t * t}`, `${n} × ${t + 1} = ${n * (t + 1)}`])),
-        hint:`${m} is ${t} tens. Which fact uses ${n} and ${t}?`, steps:[`${m} = ${t} tens.`, `Use ${ans}.`, `Then ${n} × ${m} = ${n * t} tens = ${fmt(p)}.`] }; }),
+        choices: choices(ans, R.shuffle([`${n} + ${t} = ${n + t}`, `${n} × ${m} = ${n * t}`, `${t} × ${t} = ${t * t}`, `${n} × ${t + 1} = ${n * (t + 1)}`])),
+        hint:`${m} is ${tn(t)}. Which fact uses ${n} and ${t}?`, steps:[`${m} = ${tn(t)}.`, `Use ${ans}.`, `Then ${n} × ${m} = ${tn(n * t)} = ${fmt(p)}.`] }; }),
     T(ALL, (R, l) => { const [n, t, m, p] = m10(R, l);
       return { q:`${n} × ${t} × 10 = ?`, kind:'num', a:p, hint:`Do ${n} × ${t} first. Then times 10 puts a 0 on the end.`,
         steps:[`${n} × ${t} = ${n * t}.`, `${n * t} × 10 = ${fmt(p)}.`, `That is the same as ${n} × ${m}.`] }; })
@@ -535,10 +548,10 @@
     T(ALL, (R, l) => { const [k, d] = fk(R, l), ans = `${d - k}/${d}`;
       return { q:'What fraction of the shape is NOT shaded?', kind:'choice', a:ans, choices: choices(ans, R.shuffle([`${k}/${d}`, `${d - k}/${k}`, `${d}/${d - k}`, `${d - k}/${d + 1}`])),
         model:{ type:'fraction', parts:d, shaded:k, shape:shp(R) }, hint:'Count the parts that are white. Then count all the parts.',
-        steps:[`There are ${d} equal parts.`, `${k} are shaded, so ${d} − ${k} = ${d - k} are not.`, `${ans} is not shaded.`] }; }),
+        steps:[`There are ${d} equal parts.`, `${k} ${k === 1 ? 'is' : 'are'} shaded, so ${d} − ${k} = ${d - k} ${d - k === 1 ? 'is' : 'are'} not.`, `${ans} is not shaded.`] }; }),
     T(ALL, (R, l) => { const [k, d] = fk(R, l);
       return { q:`You want to shade ${k}/${d} of this bar. How many parts should you shade?`, kind:'num', a:k, model:{ type:'fraction', parts:d, shaded:0, shape:'bar' },
-        hint:'The top number tells how many parts to shade.', steps:[`The bar has ${d} equal parts, which matches the bottom number.`, `The top number is ${k}.`, `Shade ${k} parts.`] }; }),
+        hint:'The top number tells how many parts to shade.', steps:[`The bar has ${d} equal parts, which matches the bottom number.`, `The top number is ${k}.`, `Shade ${k} ${pl(k, 'parts')}.`] }; }),
     T(ALL, (R, l) => { const [k, d] = fk(R, l), ans = `${k}/${d}`;
       return { q:'What fraction is at the point on the number line?', kind:'choice', a:ans, choices: choices(ans, R.shuffle([`${k}/${d + 1}`, `${k + 1}/${d}`, `${d - k}/${d}`, `1/${k + 1}`, `${k}/${d - 1}`].filter(s => !/\/1$/.test(s) && s !== `${k}/${k}`))),
         model:{ type:'numberline', min:0, max:1, step:1 / d, label:1, points:[{ x:k / d, label:'?' }] },
@@ -572,11 +585,11 @@
       const sym = x < y ? '>' : '<';
       return { q:`Which symbol makes this true?  ${n}/${x} ☐ ${n}/${y}`, kind:'choice', a:sym, choices:['<','>','='],
         hint:'The top numbers match. Which pieces are bigger: cut into fewer parts or more parts?',
-        steps:[`Both have ${n} piece${n > 1 ? 's' : ''}.`, `${FNAME[Math.min(x, y)][1]} are bigger than ${FNAME[Math.max(x, y)][1]}: fewer cuts means bigger pieces.`, `So ${n}/${x} ${sym} ${n}/${y}.`] }; }),
+        steps:[`Both have ${n} piece${n > 1 ? 's' : ''}.`, `${cap(FNAME[Math.min(x, y)][1])} are bigger than ${FNAME[Math.max(x, y)][1]}: fewer cuts means bigger pieces.`, `So ${n}/${x} ${sym} ${n}/${y}.`] }; }),
     T(ALL, (R, l) => { const n = l === 1 ? 1 : R.int(1, 2), pool = DEN[l].filter(v => v > n); let x = R.pick(pool), y = R.pick(pool); while (y === x) y = R.pick(pool);
       const big = x < y ? x : y, ans = `${n}/${big}`, [A, B] = names2(R);
       return { q:`${A} eats ${n}/${x} of a pizza. ${B} eats ${n}/${y} of a pizza the same size. Who eats more pizza?`, kind:'choice', a:big === x ? A : B, choices:[A, B],
-        hint:'Same top number. Fewer slices means bigger slices!', steps:[`Both ate ${n} slice${n > 1 ? 's' : ''}.`, `${FNAME[big][1]} are bigger than ${FNAME[Math.max(x, y)][1]}.`, `${ans} is more, so ${big === x ? A : B} eats more.`] }; }),
+        hint:'Same top number. Fewer slices means bigger slices!', steps:[`Both ate ${n} slice${n > 1 ? 's' : ''}.`, `${cap(FNAME[big][1])} are bigger than ${FNAME[Math.max(x, y)][1]}.`, `${ans} is more, so ${big === x ? A : B} eats more.`] }; }),
     T(ALL, (R, l) => { const d = R.pick(DEN[l].filter(x => x > 3)); const ks = R.shuffle(range(1, d - 1)).slice(0, 3), most = R.chance(0.5), a = most ? Math.max(...ks) : Math.min(...ks), ans = `${a}/${d}`;
       return { q:`Which fraction is the ${most ? 'greatest' : 'least'}?`, kind:'choice', a:ans, choices: choices(ans, ks.filter(x => x !== a).map(x => `${x}/${d}`)),
         hint:'The pieces are all the same size. Compare the top numbers.', steps:[`All of them are ${FNAME[d][1]}.`, `The ${most ? 'biggest' : 'smallest'} top number is ${a}.`, `So ${ans} is the ${most ? 'greatest' : 'least'}.`] }; }),
@@ -598,7 +611,7 @@
       const [b, m] = R.pick(pairs), a = R.int(1, b - 1), D = b * m, N = a * m;
       return { q:`${a}/${b} = ☐/${D}. What number goes in the box?`, kind:'num', a:N, model:{ type:'fraction', parts:b, shaded:a, shape:'bar' },
         hint:`Cut each of the ${b} parts into ${m} smaller parts. How many small parts are shaded?`,
-        steps:[`${D} is ${b} × ${m}, so each part is cut into ${m}.`, `${a} shaded parts × ${m} = ${N} small parts.`, `So ${a}/${b} = ${N}/${D}.`] }; }),
+        steps:[`${D} is ${b} × ${m}, so each part is cut into ${m}.`, `${a} shaded ${pl(a, 'parts')} × ${m} = ${N} small parts.`, `So ${a}/${b} = ${N}/${D}.`] }; }),
     T(ALL, (R, l) => { const m = R.int(2, l === 1 ? 4 : 6), ans = `${m}/${2 * m}`;
       return { q:'Which fraction is equal to 1/2?', kind:'choice', a:ans, choices: choices(ans, R.shuffle([`${m}/${2 * m + 1}`, `${m + 1}/${2 * m}`, m > 2 ? `1/${m}` : `1/3`, `2/${2 * m + 2}`].filter(s => s !== ans))),
         hint:'Half means the top number is half of the bottom number.', steps:[`${m} is half of ${2 * m}.`, `So ${ans} = 1/2.`] }; }),
@@ -610,11 +623,12 @@
         hint:'One whole means every part is used.', steps:[`When the top and bottom numbers are the same, every part is there.`, `${ans} = 1 whole.`] }; }),
     T(ALL, (R, l) => { const [k, d] = fk(R, l, R.pick(DEN[l].filter(x => x >= 4))), A = name(R), ans = `${d - k}/${d}`;
       return { q:`A pie is cut into ${d} equal slices. ${A} eats ${k} ${pl(k, 'slices')}. What fraction of the pie is left?`, kind:'choice', a:ans,
-        choices: choices(ans, R.shuffle([`${k}/${d}`, `${d - k}/${k}`, `${d}/${d - k}`, `${d - k + 1}/${d}`])),
-        hint:'Find how many slices are left. All the slices make the bottom number.', steps:[`${d} − ${k} = ${d - k} slices are left.`, `There were ${d} slices in all.`, `So ${ans} is left.`] }; }),
+        // the miscount goes either way: three choices were always bigger than the answer, so the smallest was right 64% of the time
+        choices: choices(ans, R.shuffle([`${k}/${d}`, `${d - k}/${k}`, `${d}/${d - k}`, `${d - k + (d - k > 1 && R.chance(0.5) ? -1 : 1)}/${d}`])),
+        hint:'Find how many slices are left. All the slices make the bottom number.', steps:[`${d} − ${k} = ${d - k} ${pl(d - k, 'slices')} ${d - k === 1 ? 'is' : 'are'} left.`, `There were ${d} slices in all.`, `So ${ans} is left.`] }; }),
     T(ALL, (R, l) => { const [k, d] = fk(R, l);
       return { q:'How many more parts need to be shaded to shade the whole shape?', kind:'num', a:d - k, model:{ type:'fraction', parts:d, shaded:k, shape:shp(R) },
-        hint:'Count the parts that are not shaded yet.', steps:[`${k} of ${d} parts are shaded.`, `${d} − ${k} = ${d - k}.`, `Shade ${d - k} more to make ${d}/${d}.`] }; }),
+        hint:'Count the parts that are not shaded yet.', steps:[`${k} of ${d} parts ${k === 1 ? 'is' : 'are'} shaded.`, `${d} − ${k} = ${d - k}.`, `Shade ${d - k} more to make ${d}/${d}.`] }; }),
     T(L23, (R, l) => { const pairs = []; for (const b of [2,3,4]) for (const m of [2,3,4]) if (b * m <= 12 && b * m !== 9) pairs.push([b, m]);
       const [b, m] = R.pick(pairs), a = R.int(1, b - 1), D = b * m, N = a * m;
       return { q:`The point is at ${a}/${b}. How many ${FNAME[D][1]} is that? (Write the top number.)`, kind:'num', a:N,
@@ -634,17 +648,21 @@
     const val = c.b * 100 + ['h','q','d','n','p'].reduce((s, k) => s + (c[k] || 0) * COIN[k][2], 0);
     return { c, coins, val };
   }
-  function coinSteps(c){ let run = 0; const s = [];
-    if (c.b){ run += c.b * 100; s.push(`${c.b} one-dollar ${pl(c.b, 'bills')}: ${cents(c.b * 100)}. Running total: ${cents(run)}.`); }
-    ['h','q','d','n','p'].forEach(k => { if (!c[k]) return; const v = c[k] * COIN[k][2]; run += v; s.push(`${c[k]} ${c[k] > 1 ? COIN[k][1] : COIN[k][0]}: ${c[k]} × ${COIN[k][2]}¢ = ${v}¢. Running total: ${cents(run)}.`); });
-    s.push(`Total: ${cents(run)}.`); return s; }
-  const coinWords = c => ['h','q','d','n','p'].filter(k => c[k]).map(k => `${c[k]} ${c[k] > 1 ? COIN[k][1] : COIN[k][0]}`).join(', ');
+  // inCents keeps every total in cents, for a question that is answered in cents
+  function coinSteps(c, inCents){ let run = 0; const s = [], m = v => inCents ? `${v}¢` : cents(v);
+    if (c.b){ run += c.b * 100; s.push(`${c.b} one-dollar ${pl(c.b, 'bills')}: ${m(c.b * 100)}. Running total: ${m(run)}.`); }
+    ['h','q','d','n','p'].forEach(k => { if (!c[k]) return; const v = c[k] * COIN[k][2]; run += v; s.push(`${c[k]} ${c[k] > 1 ? COIN[k][1] : COIN[k][0]}: ${c[k]} × ${COIN[k][2]}¢ = ${v}¢. Running total: ${m(run)}.`); });
+    s.push(`Total: ${m(run)}.`); return s; }
+  const coinList = c => ['h','q','d','n','p'].filter(k => c[k]).map(k => `${c[k]} ${c[k] > 1 ? COIN[k][1] : COIN[k][0]}`);
+  const coinWords = c => coinList(c).join(', ');
+  // "a, b and c"
+  const andList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
   // fewest coins for an amount
   function fewest(v){ const o = {}; let r = v; for (const k of ['q','d','n','p']){ o[k] = Math.floor(r / COIN[k][2]); r -= o[k] * COIN[k][2]; } return o; }
   const MONEY = [
     T(ALL, (R, l) => { const s = coinSet(R, l, false);
       return { q:'How much money is shown? (Answer in cents.)', kind:'num', a:s.val, unit:'¢', model:{ type:'coins', coins:s.coins },
-        hint:'Start with the coins worth the most. Quarters are 25¢, dimes 10¢, nickels 5¢, pennies 1¢.', steps:coinSteps(s.c) }; }),
+        hint:'Start with the coins worth the most. Quarters are 25¢, dimes 10¢, nickels 5¢, pennies 1¢.', steps:coinSteps(s.c, true) }; }),
     T(ALL, (R, l) => { const s = coinSet(R, l, true);
       return { q:'How much money is shown in dollars? (Write it like 1.25.)', kind:'num', a:s.val / 100, unit:'dollars', model:{ type:'coins', coins:s.coins },
         hint:'Count the dollar bills first. Then count on the coins, starting with the biggest.', steps:coinSteps(s.c) }; }),
@@ -652,7 +670,7 @@
       const alt1 = Object.assign({}, f, { q:f.q, d:f.d + 1 }), alt2 = Object.assign({}, f, { n:f.n + 1 }), alt3 = f.q ? Object.assign({}, f, { q:f.q - 1 }) : Object.assign({}, f, { q:1 });
       const ds = [alt1, alt2, alt3].map(coinWords);
       return { q:`Which coins make exactly ${v}¢?`, kind:'choice', a:ans, choices: choices(ans, ds),
-        hint:'Add up the coins in each choice. Quarters 25¢, dimes 10¢, nickels 5¢, pennies 1¢.', steps:[`Try ${ans}.`, ...coinSteps(f).slice(-2)] }; }),
+        hint:'Add up the coins in each choice. Quarters 25¢, dimes 10¢, nickels 5¢, pennies 1¢.', steps:[`Try ${ans}.`, ...coinSteps(f, true).slice(0, -1), `That makes exactly ${v}¢, so the answer is ${ans}.`] }; }),
     T(ALL, (R, l) => { const ks = R.shuffle(['q','d','n','p']).slice(0, 2), a = R.int(2, 7), b = R.int(2, 7), va = a * COIN[ks[0]][2], vb = b * COIN[ks[1]][2];
       if (va === vb) return MONEY[0](R, l);
       const A = `${a} ${COIN[ks[0]][1]}`, B = `${b} ${COIN[ks[1]][1]}`, ans = va > vb ? A : B;
@@ -666,27 +684,28 @@
       return { q:`${A} buys ${item} for ${price}¢ and pays with $1. How much change does ${A} get?`, kind:'num', a:ch, unit:'¢',
         hint:'$1 is 100¢. Count up from the price to 100¢.', steps:[`$1 = 100¢.`, `Count up from ${price}¢ to 100¢, or subtract: 100 − ${price} = ${ch}.`, `The change is ${ch}¢.`] }; }),
     T(ALL, (R, l) => { const A = name(R), item = R.pick(ITEMS), price = l === 1 ? R.int(21, 99) * 5 : R.int(101, 495), ch = 500 - price;
-      return { q:`${A} buys ${item} for ${cents(price)} and pays with a $5 bill. How much change does ${A} get in dollars? (Write it like 1.25.)`, kind:'num', a:ch / 100, unit:ch === 100 ? 'dollar' : 'dollars',
+      return { q:`${A} buys ${item} for ${cents(price)} and pays with a $5 bill. How much change does ${A} get in dollars? (Write it like 1.25.)`, kind:'num', a:ch / 100, unit:'dollars',
         hint:'$5.00 is 500¢. Find the difference, then write it back in dollars.', steps:[`$5.00 = 500¢ and ${cents(price)} = ${price}¢.`, `500 − ${price} = ${ch}¢.`, `${ch}¢ = ${dol(ch)}. The change is ${dol(ch)}.`] }; }),
     T(ALL, (R, l) => { const A = name(R), item = R.pick(ITEMS), price = l === 1 ? R.int(2, 9) * 100 : l === 2 ? R.int(21, 199) * 5 : R.int(201, 995), ch = 1000 - price;
-      return { q:`${A} buys ${item} for ${dol(price)} and pays with a $10 bill. How much change does ${A} get in dollars? (Write it like 1.25.)`, kind:'num', a:ch / 100, unit:ch === 100 ? 'dollar' : 'dollars',
+      return { q:`${A} buys ${item} for ${dol(price)} and pays with a $10 bill. How much change does ${A} get in dollars? (Write it like 1.25.)`, kind:'num', a:ch / 100, unit:'dollars',
         hint:'$10.00 is 1,000¢. Count up from the price to $10.', steps:[`$10.00 = 1,000¢ and ${dol(price)} = ${price}¢.`, `1,000 − ${price} = ${ch}¢.`, `The change is ${dol(ch)}.`] }; }),
     T(ALL, (R, l) => { const v = R.int(l === 1 ? 6 : 11, l === 1 ? 40 : 99), f = fewest(v), n = f.q + f.d + f.n + f.p;
       return { q:`What is the fewest number of coins that make ${v}¢? (Use quarters, dimes, nickels and pennies.)`, kind:'num', a:n,
         hint:'Use the biggest coins you can first: quarters, then dimes, then nickels, then pennies.', steps:[`Biggest coins first: ${coinWords(f)}.`, `That makes ${v}¢.`, `${n} ${pl(n, 'coins')} in all.`] }; }),
     T(ALL, (R, l) => { let s; do { s = coinSet(R, l, false); } while (s.val >= 100); const need = 100 - s.val;
       return { q:'How many more cents do you need to make $1?', kind:'num', a:need, unit:'¢', model:{ type:'coins', coins:s.coins },
-        hint:'Count the coins. Then count up to 100¢.', steps:[...coinSteps(s.c).slice(-1), `100 − ${s.val} = ${need}.`, `You need ${need}¢ more.`] }; }),
+        hint:'Count the coins. Then count up to 100¢.', steps:[...coinSteps(s.c, true).slice(-1), `100 − ${s.val} = ${need}.`, `You need ${need}¢ more.`] }; }),
     T(ALL, (R, l) => { const k = R.pick(['q','d','n']), mult = COIN[k][2], n = R.int(2, l === 1 ? 6 : 12), v = n * mult;
       return { q:`How many ${COIN[k][1]} make ${cents(v)}?`, kind:'num', a:n, hint:`Each ${COIN[k][0]} is ${mult}¢. Count by ${mult}s to ${v}.`,
         steps:[`Count by ${mult}s: ${skip(mult, n)}.`, `That is ${n} ${COIN[k][1]}.`] }; }),
     T(ALL, (R, l) => { const A = name(R), [x, y] = R.shuffle(ITEMS.slice()).slice(0, 2), a = R.int(10, l === 1 ? 45 : 95), b = R.int(10, l === 1 ? 45 : 95), t = a + b;
       return { q:`${A} buys ${x} for ${a}¢ and ${y} for ${b}¢. How much does ${A} spend in all? (Answer in cents.)`, kind:'num', a:t, unit:'¢',
-        hint:'"In all" means add the two prices.', steps:[`${a}¢ + ${b}¢ = ${t}¢.`, `${A} spends ${cents(t)}.`] }; }),
+        hint:'"In all" means add the two prices.', steps:[`${a}¢ + ${b}¢ = ${t}¢.`, `${A} spends ${t}¢.`] }; }),
     T(ALL, (R, l) => { const A = name(R), item = R.pick(ITEMS), have = R.int(l === 1 ? 30 : 60, 99), cost = R.int(10, have - 5), left = have - cost;
       return { q:`${A} has ${have}¢ and buys ${item} for ${cost}¢. How much money does ${A} have left?`, kind:'num', a:left, unit:'¢',
         hint:'Take the cost away from what you had.', steps:[`${have} − ${cost} = ${left}.`, `${A} has ${left}¢ left.`] }; }),
-    T(ALL, (R, l) => { const s = coinSet(R, l, false), item = R.pick(ITEMS), A = name(R), price = s.val + R.pick([-15, -10, -5, 5, 10, 15]) > 0 ? s.val + R.pick([-15, -10, -5, 5, 10, 15]) : s.val + 5;
+    // Yes or No half the time each, and never a price under 5¢ (it could be 0¢ or less)
+    T(ALL, (R, l) => { const s = coinSet(R, l, false), item = R.pick(ITEMS), A = name(R), less = [-15, -10, -5].filter(o => s.val + o >= 5), price = s.val + R.pick(R.chance(0.5) && less.length ? less : [5, 10, 15]);
       const ans = s.val >= price ? 'Yes' : 'No';
       return { q:`${A} has the coins shown. Can ${A} buy ${item} that costs ${cents(price)}?`, kind:'choice', a:ans, choices:['Yes','No'], model:{ type:'coins', coins:s.coins },
         hint:'Count the coins, then compare to the price.', steps:[...coinSteps(s.c).slice(-1), s.val >= price ? `${cents(s.val)} is enough for ${cents(price)}.` : `${cents(s.val)} is less than ${cents(price)}.`, `So the answer is ${ans}.`] }; }),
@@ -699,26 +718,26 @@
     T(ALL, (R, l) => { const pairs = [['n','p'],['d','p'],['d','n'],['q','n'],['q','p']], [big, small] = R.pick(pairs), n = R.int(1, l === 1 ? 3 : 6), a = n * COIN[big][2] / COIN[small][2];
       return { q:`How many ${COIN[small][1]} have the same value as ${n} ${n > 1 ? COIN[big][1] : COIN[big][0]}?`, kind:'num', a,
         hint:`Find the value of the ${COIN[big][1]} first. Then count by ${COIN[small][2]}s.`, steps:[`${n} ${n > 1 ? COIN[big][1] : COIN[big][0]} = ${n * COIN[big][2]}¢.`, `${n * COIN[big][2]} ÷ ${COIN[small][2]} = ${a}.`, `So ${a} ${COIN[small][1]}.`] }; }),
-    T(ALL, (R, l) => { const s = coinSet(R, l, true), ans = dol(s.val), v = s.val;
+    T(ALL, (R, l) => { const s = coinSet(R, l, true), ans = dol(s.val), v = s.val, A = name(R);
       const ds = [dol(v + 10), dol(v - 10 > 0 ? v - 10 : v + 25), dol(v + 100), dol(v - 1 > 0 ? v - 1 : v + 1)];
-      return { q:`Which amount is shown: ${s.c.b} one-dollar ${pl(s.c.b, 'bills')} and ${coinWords(s.c)}?`, kind:'choice', a:ans, choices: choices(ans, R.shuffle(ds)),
+      return { q:`${A} has ${andList([`${s.c.b} one-dollar ${pl(s.c.b, 'bills')}`, ...coinList(s.c)])}. How much money is that?`, kind:'choice', a:ans, choices: choices(ans, R.shuffle(ds)),
         hint:'Bills are the dollars. Coins are the cents after the point.', steps:coinSteps(s.c) }; }),
     T(ALL, (R, l) => { const v = R.int(101, l === 1 ? 199 : 999), ans = dol(v), d = Math.floor(v / 100), c = v % 100;
       return { q:`Which is the same as ${v}¢?`, kind:'choice', a:ans, choices: choices(ans, R.shuffle([`$${v}`, `$${Math.floor(v / 10)}.${v % 10}`, `$${d + 1}.${String(c).padStart(2, '0')}`, `$${d}.${String(c).padStart(2, '0').split('').reverse().join('')}`])),
-        hint:'100¢ is $1. The cents go after the dot.', steps:[`${v}¢ = ${d} hundred cents and ${c} cents.`, `${d * 100}¢ = $${d}.`, `So ${v}¢ = ${ans}.`] }; }),
+        hint:'100¢ is $1. The cents go after the dot.', steps:[...(c ? [`${v}¢ = ${d * 100}¢ + ${c}¢.`] : []), `${d * 100}¢ = $${d}.`, `So ${v}¢ = ${ans}.`] }; }),
     T(ALL, (R, l) => { const A = name(R), price = R.int(1, 14) * 5, k = Math.ceil(price / 25) + (R.chance(0.4) ? 1 : 0), paid = k * 25, ch = paid - price;
       if (ch === 0) return MONEY[5](R, l);
       return { q:`${A} pays for a ${price}¢ treat with ${k} ${pl(k, 'quarters')}. How much change does ${A} get?`, kind:'num', a:ch, unit:'¢',
-        hint:'Find how much the quarters are worth, then subtract the price.', steps:[`${k} quarters = ${paid}¢.`, `${paid} − ${price} = ${ch}.`, `The change is ${ch}¢.`] }; }),
+        hint:'Find how much the quarters are worth, then subtract the price.', steps:[`${k} ${pl(k, 'quarters')} = ${paid}¢.`, `${paid} − ${price} = ${ch}.`, `The change is ${ch}¢.`] }; }),
     T(ALL, (R, l) => { const A = name(R), q = R.int(1, 3), d = R.int(1, l === 1 ? 4 : 7), t = q * 25 + d * 10;
       return { q:`${A} has ${q} ${pl(q, 'quarters')} and some dimes. ${A} has ${t}¢ in all. How many dimes does ${A} have?`, kind:'num', a:d,
         hint:'Find the value of the quarters. The rest is dimes.', steps:[`${q} ${pl(q, 'quarters')} = ${q * 25}¢.`, `${t} − ${q * 25} = ${d * 10}¢ in dimes.`, `${d * 10}¢ is ${d} ${pl(d, 'dimes')}.`] }; }),
     T(ALL, (R, l) => { const it = R.pick(['stickers','pencils','erasers','gumballs']), n = R.int(2, l === 1 ? 5 : 9), c = R.pick(l === 1 ? [5, 10] : [5, 10, 15, 20, 25]), t = n * c;
       return { q:`${cap(it)} cost ${c}¢ each. How much do ${n} ${it} cost? (Answer in cents.)`, kind:'num', a:t, unit:'¢',
-        hint:`${n} groups of ${c}¢. Skip count or multiply.`, steps:[`Count by ${c}s: ${skip(c, n)}.`, `${n} × ${c}¢ = ${t}¢ (${cents(t)}).`] }; }),
+        hint:`${n} groups of ${c}¢. Skip count or multiply.`, steps:[`Count by ${c}s: ${skip(c, n)}.`, `${n} × ${c}¢ = ${t}¢.`] }; }),
     T(ALL, (R, l) => { const s = coinSet(R, l, false), ans = s.val > 100 ? 'The coins' : s.val < 100 ? 'One dollar' : 'They are the same';
       return { q:'Which is worth more: the coins shown or one dollar?', kind:'choice', a:ans, choices:['The coins','One dollar','They are the same'], model:{ type:'coins', coins:s.coins },
-        hint:'One dollar is 100¢. Count the coins and compare.', steps:[...coinSteps(s.c).slice(-1), `$1 = 100¢.`, `So the answer is: ${ans.toLowerCase()}.`] }; }),
+        hint:'One dollar is 100¢. Count the coins and compare.', steps:[...coinSteps(s.c, true).slice(-1), `$1 = 100¢.`, `So the answer is: ${ans.toLowerCase()}.`] }; }),
     T(L23, (R, l) => { const A = name(R), n = R.int(2, 5), q = R.int(2, 9), t = n * q;
       return { q:`${A} and ${n - 1} ${pl(n - 1, 'friends')} share $${t} equally. How many dollars does each person get?`, kind:'num', a:q, unit:'dollars',
         hint:`Count the people: ${A} plus ${n - 1} ${pl(n - 1, 'friends')}. Then divide.`, steps:[`There are ${n} people.`, `$${t} ÷ ${n} = $${q}.`, `Each person gets $${q}.`] }; })
@@ -731,15 +750,23 @@
   const ap = t => { t = ((t % 1440) + 1440) % 1440; const hh = Math.floor(t / 60), mm = t % 60, h12 = hh % 12 || 12; return `${tstr(h12, mm)} ${hh < 12 ? 'a.m.' : 'p.m.'}`; };
   function clockT(R, l, any){ const h = R.int(1, 12), m = (l === 1 && !any && R.chance(0.6)) ? R.int(0, 11) * 5 : R.int(0, 59); return [h, m]; }
   const dur = mins => { const h = Math.floor(mins / 60), m = mins % 60; return (h ? `${h} ${pl(h, 'hours')}` : '') + (h && m ? ' and ' : '') + (m ? `${m} ${pl(m, 'minutes')}` : ''); };
-  function readSteps(h, m){ const mark = Math.floor(m / 5), extra = m % 5;
-    return [m === 0 ? `The short hand points to ${h}.` : `The short hand is just past the ${h}, so the hour is ${h}.`,
-      extra ? `The long hand is ${extra} mark${extra > 1 ? 's' : ''} past the ${mark || 12}. Count by 5s to ${mark * 5}, then add ${extra}: ${m} minutes.`
-            : m === 0 ? `The long hand points to 12. That means 0 minutes, "o'clock".` : `The long hand points to the ${mark}. Count by 5s: ${m} minutes.`]; }
+  // late in the hour the short hand is nearly at the next number, so it is "between", not "just past"
+  function readSteps(h, m){ const mark = Math.floor(m / 5), extra = m % 5, nh = h === 12 ? 1 : h + 1;
+    return [m === 0 ? `The short hand points to the ${h}.` : m < 30 ? `The short hand is just past the ${h}, so the hour is ${h}.`
+        : `The short hand is between the ${h} and the ${nh}. It has not reached the ${nh} yet, so the hour is ${h}.`,
+      m === 0 ? `The long hand points to 12. That means 0 minutes, "o'clock".`
+        : m < 5 ? `The long hand is ${m} ${pl(m, 'marks')} past the 12. That is ${m} ${pl(m, 'minutes')}.`
+        : extra ? `The long hand is ${extra} ${pl(extra, 'marks')} past the ${mark}. Count by 5s to ${mark * 5}, then add ${extra}: ${m} minutes.`
+        : `The long hand points to the ${mark}. Count by 5s: ${m} minutes.`]; }
   function readDs(h, m){ const nextH = h === 12 ? 1 : h + 1, prevH = h === 1 ? 12 : h - 1, mark = Math.floor(m / 5), sw = [Math.round(m / 5) % 12 || 12, (h * 5) % 60];
     return [tstr(nextH, m), m >= 5 ? tstr(h, mark) : tstr(h, 30), m >= 30 ? tstr(nextH, m) : tstr(prevH, m), tstr(sw[0], sw[1]), tstr(h, (m + 5) % 60), tstr(h, (m + 55) % 60)]; }
-  const ACTS = [['eats breakfast', 6, 8, 'a.m.'], ['gets on the school bus', 7, 8, 'a.m.'], ['has morning recess', 9, 10, 'a.m.'], ['wakes up', 6, 7, 'a.m.'], ['eats dinner', 5, 7, 'p.m.'],
+  const ACTS = [['eats breakfast', 6, 8, 'a.m.'], ['gets on the bus to school', 7, 8, 'a.m.'], ['has morning recess', 9, 10, 'a.m.'], ['wakes up', 6, 7, 'a.m.'], ['eats dinner', 5, 7, 'p.m.'],
     ['goes to bed', 7, 9, 'p.m.'], ['plays outside after school', 3, 5, 'p.m.'], ['takes a bath before bed', 7, 8, 'p.m.'], ['eats an after-school snack', 3, 4, 'p.m.'], ['walks the dog before school', 6, 7, 'a.m.']];
-  const EVENTS = ['soccer practice','a movie','a trip to the zoo','a birthday party','a baseball game','art class','swim lessons','a piano lesson','the school play','a bike ride'];
+  // events sized to how long they last, so a movie or a baseball game is never 10 minutes long
+  const EV_SHORT = ['snack time','a fire drill','a spelling test','a class meeting'];                          // 20 minutes or less
+  const EV_MID = ['art class','music class','a piano lesson','a swim lesson','a TV show','a puppet show'];        // under an hour
+  const EV_LONG = ['soccer practice','a movie','a trip to the zoo','a birthday party','a baseball game','the school play','a bike ride'];
+  const evFor = (R, mins) => R.pick(mins <= 20 ? EV_SHORT : mins < 60 ? EV_MID : EV_LONG);
   const TIME = [
     T(ALL, (R, l) => { const [h, m] = clockT(R, l), ans = tstr(h, m);
       return { q:'What time does the clock show?', kind:'choice', a:ans, choices: choices(ans, readDs(h, m)), model:{ type:'clock', h, m },
@@ -749,21 +776,21 @@
         hint:'Count by 5s to the last number the long hand passed. Then count the little marks by 1s.', steps:[...readSteps(h, m), `The time is ${ans}.`] }; }),
     T(ALL, (R, l) => { const [h, m] = clockT(R, l);
       return { q:'How many minutes after the hour does the clock show?', kind:'num', a:m, unit:'minutes', model:{ type:'clock', h, m },
-        hint:'Look only at the long hand. Count by 5s, then count any extra marks.', steps:[readSteps(h, m)[1], `So it is ${m} minutes after ${h}.`] }; }),
+        hint:'Look only at the long hand. Count by 5s, then count any extra marks.', steps:[readSteps(h, m)[1], `So it is ${m} ${pl(m, 'minutes')} after ${h}.`] }; }),
     T(ALL, (R, l) => { let [h, m] = clockT(R, l); if (m > 50) m = R.int(1, 50);
       return { q:'What hour is it? Look at the short hand.', kind:'num', a:h, model:{ type:'clock', h, m },
         hint:'The short hand points to the hour, or is just past it. Use the number it has passed.', steps:[readSteps(h, m)[0], `The hour is ${h}.`] }; }),
     T(ALL, (R, l) => { const [h, m] = clockT(R, l), add = R.pick(l === 1 ? [5, 10, 15, 30] : [10, 15, 20, 25, 35, 40, 45]), [eh, em] = addMin(h, m, add), ans = tstr(eh, em);
       return { q:`What time will it be in ${add} minutes?`, kind:'choice', a:ans, model:{ type:'clock', h, m },
-        choices: choices(ans, [tstr(...addMin(h, m, add + 5)), tstr(...addMin(h, m, add - 5)), tstr(...addMin(h, m, add + 60)), tstr(...addMin(h, m, -add))]),
+        choices: choices(ans, [tstr(...addMin(h, m, add + 5)), tstr(...addMin(h, m, add - 5)), tstr(...addMin(h, m, add + 60))]),
         hint:'Read the clock first. Then count on the minutes.', steps:[`The clock shows ${tstr(h, m)}.`, `Count on ${add} minutes.`, `${tstr(h, m)} + ${add} minutes = ${ans}.`] }; }),
     T(ALL, (R, l) => { const [h, m] = clockT(R, l), add = R.pick(l === 1 ? [5, 10, 15, 30] : [10, 15, 20, 25, 40]), [eh, em] = addMin(h, m, -add), ans = tstr(eh, em);
       return { q:`What time was it ${add} minutes ago?`, kind:'choice', a:ans, model:{ type:'clock', h, m },
-        choices: choices(ans, [tstr(...addMin(h, m, add)), tstr(...addMin(h, m, -add - 5)), tstr(...addMin(h, m, -add + 5)), tstr(...addMin(h, m, -add - 60))]),
+        choices: choices(ans, [tstr(...addMin(h, m, add)), tstr(...addMin(h, m, -add - 5)), tstr(...addMin(h, m, -add + 5))]),
         hint:'Read the clock first. Then count back the minutes.', steps:[`The clock shows ${tstr(h, m)}.`, `Count back ${add} minutes.`, `It was ${ans}.`] }; }),
     T(ALL, (R, l) => { const [h, m] = clockT(R, l), k = R.int(1, l === 1 ? 2 : 4), [eh, em] = addMin(h, m, k * 60), ans = tstr(eh, em);
       return { q:`What time will it be ${k} ${pl(k, 'hours')} after the time on the clock?`, kind:'choice', a:ans, model:{ type:'clock', h, m },
-        choices: choices(ans, [tstr(...addMin(h, m, (k + 1) * 60)), tstr(...addMin(h, m, k * 60 + 10)), tstr(...addMin(h, m, k)), tstr(...addMin(h, m, (k - 1) * 60 || -60))]),
+        choices: choices(ans, [tstr(...addMin(h, m, (k + 1) * 60)), tstr(...addMin(h, m, k * 60 + 10)), tstr(...addMin(h, m, k))]),
         hint:'Only the hour changes. The minutes stay the same.', steps:[`The clock shows ${tstr(h, m)}.`, `Add ${k} ${pl(k, 'hours')} to the hour.`, `It will be ${ans}.`] }; }),
     T(ALL, (R, l) => { const h = R.int(1, 12), m = R.pick([0, 15, 30, 45]), nh = h === 12 ? 1 : h + 1;
       const W = { 0:`${h} o'clock`, 15:`quarter past ${h}`, 30:`half past ${h}`, 45:`quarter to ${nh}` }, ans = W[m];
@@ -771,31 +798,35 @@
         hint:'Quarter past = 15 minutes after. Half past = 30 minutes after. Quarter to = 15 minutes before the next hour.', steps:[...readSteps(h, m), `${tstr(h, m)} is ${ans}.`] }; }),
     T(ALL, (R, l) => { let [h, m] = clockT(R, l); if (m === 0) m = 5 * R.int(1, 11);
       return { q:'How many minutes until the next hour?', kind:'num', a:60 - m, unit:'minutes', model:{ type:'clock', h, m },
-        hint:'There are 60 minutes in an hour. How many minutes have gone by?', steps:[`The clock shows ${tstr(h, m)}.`, `60 − ${m} = ${60 - m}.`, `${60 - m} minutes until ${(h % 12) + 1}:00.`] }; }),
+        hint:'There are 60 minutes in an hour. How many minutes have gone by?', steps:[`The clock shows ${tstr(h, m)}.`, `60 − ${m} = ${60 - m}.`, `${60 - m} ${pl(60 - m, 'minutes')} until ${(h % 12) + 1}:00.`] }; }),
     T(ALL, (R, l) => { const h = R.int(1, 12), k = R.int(1, 11), m = k * 5, ans = `the ${k}`;
       return { q:`At ${tstr(h, m)}, which number does the minute hand point to?`, kind:'choice', a:ans, choices: choices(ans, R.shuffle([`the ${h}`, `the ${m > 12 ? Math.floor(m / 10) : (k % 12) + 1}`, `the ${(k + 1) % 12 || 12}`, `the ${(k + 11) % 12 || 12}`])),
-        hint:'Each number on the clock is 5 more minutes. Count by 5s.', steps:[`Count by 5s: ${skip(5, k)}.`, `${m} minutes is ${k} numbers past 12.`, `The minute hand points to ${ans}.`] }; }),
-    T(ALL, (R, l) => { const a = R.pick(ACTS), A = name(R), h = R.int(a[1], a[2]), m = R.int(0, 11) * 5;
+        hint:'Each number on the clock is 5 more minutes. Count by 5s.', steps:[`Count by 5s: ${skip(5, k)}.`, `${m} minutes is ${k} ${pl(k, 'numbers')} past 12.`, `The minute hand points to ${ans}.`] }; }),
+    T(ALL, (R, l) => { const a = R.pick(ACTS), A = name(R), h = R.int(a[1], a[2]), m = R.int(0, 11) * 5, part = a[3] === 'a.m.' ? 'morning' : a[1] >= 5 ? 'evening' : 'afternoon';
       return { q:`${A} ${a[0]} at ${tstr(h, m)}. Is that a.m. or p.m.?`, kind:'choice', a:a[3], choices:['a.m.','p.m.'],
-        hint:'a.m. is from midnight to noon (morning). p.m. is from noon to midnight (afternoon and night).', steps:[`${cap(a[0].replace(/s\b/, ''))} happens in the ${a[3] === 'a.m.' ? 'morning' : 'afternoon or evening'}.`, `So it is ${a[3]}.`] }; }),
+        hint:'a.m. is from midnight to noon (morning). p.m. is from noon to midnight (afternoon and night).', steps:[`${A} ${a[0]}${a[0].includes(part) ? '' : ` in the ${part}`}.`, `${cap(part)} times are ${a[3]}, so it is ${tstr(h, m)} ${a[3]}`] }; }),
     T(ALL, (R, l) => { const a = R.pick(ACTS), h = R.int(a[1], a[2]), m = R.int(0, 3) * 15, ans = `${tstr(h, m)} ${a[3]}`, other = a[3] === 'a.m.' ? 'p.m.' : 'a.m.';
-      const h2 = ((h + 5) % 12) || 12;
-      return { q:`Which is the best time for a child who ${a[0]}?`, kind:'choice', a:ans, choices: choices(ans, [`${tstr(h, m)} ${other}`, `${tstr(h2, m)} ${other}`]),
-        hint:'Think about whether it happens in the morning or the evening.', steps:[`This happens in the ${a[3] === 'a.m.' ? 'morning, which is a.m.' : 'afternoon or evening, which is p.m.'}`, `${ans} makes sense.`] }; }),
+      // two times, each with a.m. and with p.m.: the answer was the only choice with its a.m./p.m., so it could be picked without reading the times
+      const h2 = ((h + 6) % 12) || 12, t2 = h2 % 12 + (a[3] === 'p.m.' ? 12 : 0), part = a[3] === 'a.m.' ? 'morning' : a[1] >= 5 ? 'evening' : 'afternoon';
+      const when = t2 < 4 ? 'in the middle of the night, when children are asleep' : t2 < 5 ? 'very early, when children are still asleep'
+        : `${t2 >= 21 ? 'late at night' : t2 === 12 ? 'around noon' : 'in the afternoon'}, not the ${part}`;
+      return { q:`Which is the best time for a child who ${a[0]}?`, kind:'choice', a:ans, choices: choices(ans, [`${tstr(h, m)} ${other}`, `${tstr(h2, m)} ${other}`, `${tstr(h2, m)} ${a[3]}`]),
+        hint:'Think about when in the day it happens: morning, afternoon, evening or night.',
+        steps:[`This happens in the ${part}, so it is ${a[3]}`, `${tstr(h2, m)} ${a[3]} is ${when}.`, `So ${ans} makes sense.`] }; }),
     T(L23, (R, l) => { const h = R.int(1, 11), m = l === 2 ? R.int(0, 6) * 5 : R.int(0, 59), d = l === 2 ? R.int(1, 4) * 5 + R.pick([0, 15, 30]) : R.int(11, 55);
-      const sm = h * 60 + m, e = sm + d, A = name(R), ev = R.pick(EVENTS);
+      const ev = evFor(R, d);
       return { q:`${cap(ev)} starts at ${tstr(h, m)} and ends at ${tstr(...addMin(h, m, d))}. How many minutes long is it?`, kind:'num', a:d, unit:'minutes',
         hint:'Count on from the start time to the end time. Jump to the next 5 or 10, then keep going.', steps:[`Start at ${tstr(h, m)}.`, `Count on to ${tstr(...addMin(h, m, d))}.`, `That is ${d} minutes.`] }; }),
     T(ALL, (R, l) => { const h = R.int(1, 10), m = l === 1 ? R.pick([0, 30]) : l === 2 ? R.pick([0, 15, 30, 45]) : R.int(0, 11) * 5;
       const dm = l === 1 ? R.int(1, 3) * 60 : l === 2 ? R.pick([60, 90, 120, 30, 45, 150]) : R.pick([75, 95, 110, 140, 50, 125]);
-      const [eh, em] = addMin(h, m, dm), ans = tstr(eh, em), ev = R.pick(EVENTS);
+      const [eh, em] = addMin(h, m, dm), ans = tstr(eh, em), ev = evFor(R, dm);
       return { q:`${cap(ev)} starts at ${tstr(h, m)} and lasts ${dur(dm)}. What time does it end?`, kind:'choice', a:ans, model:{ type:'clock', h, m },
         choices: choices(ans, [tstr(...addMin(h, m, dm + 60)), tstr(...addMin(h, m, dm - 60 > 0 ? dm - 60 : dm + 30)), tstr(...addMin(h, m, dm + 30)), tstr(...addMin(h, m, dm - 15))]),
         hint:'Start at the beginning time. Jump ahead the hours first, then the minutes.', steps:[`Start at ${tstr(h, m)}.`, `Add ${dur(dm)}.`, `It ends at ${ans}.`] }; }),
     T(ALL, (R, l) => { const h = R.int(2, 11), m = l === 1 ? R.pick([0, 30]) : R.int(0, 11) * 5, dm = l === 1 ? R.int(1, 3) * 60 : R.pick([30, 45, 60, 90, 75, 120, 20, 105]);
-      const [sh, sm] = addMin(h, m, -dm), ans = tstr(sh, sm), A = name(R), ev = R.pick(EVENTS);
+      const [sh, sm] = addMin(h, m, -dm), ans = tstr(sh, sm), ev = evFor(R, dm);
       return { q:`${cap(ev)} ended at ${tstr(h, m)} and lasted ${dur(dm)}. What time did it start?`, kind:'choice', a:ans,
-        choices: choices(ans, [tstr(...addMin(h, m, dm)), tstr(...addMin(h, m, -dm - 60)), tstr(...addMin(h, m, -dm + 30)), tstr(...addMin(h, m, -dm - 15))]),
+        choices: choices(ans, [tstr(...addMin(h, m, dm)), tstr(...addMin(h, m, -dm - 60)), tstr(...addMin(h, m, -dm + 30))]),
         hint:'Count BACK from the end time.', steps:[`End at ${tstr(h, m)}.`, `Go back ${dur(dm)}.`, `It started at ${ans}.`] }; }),
     T(ALL, (R, l) => { const h = R.int(1, 11), m = R.int(1, 11) * 5, A = name(R), ans = tstr(h, m), ev = R.pick(['recess','lunch','reading time','music class']);
       return { q:`The number line shows minutes after ${h}:00. ${A}'s ${ev} starts at the dot. What time does it start?`, kind:'choice', a:ans,
@@ -804,32 +835,40 @@
     T(ALL, (R, l) => { const h = R.int(1, 11), a = R.int(0, 6) * 5, b = a + R.int(2, 6) * 5, d = b - a;
       return { q:`The number line shows minutes after ${h}:00. Recess starts at the first dot and ends at the second dot. How many minutes long is recess?`, kind:'num', a:d, unit:'minutes',
         model:{ type:'numberline', min:0, max:60, step:5, label:10, points:[{ x:a, label:'start' }, { x:b, label:'end' }] },
-        hint:'Count the 5-minute jumps from one dot to the other.', steps:[`Start: ${tstr(h, a)}. End: ${tstr(h, b)}.`, `${b} − ${a} = ${d}.`, `Recess is ${d} minutes long.`] }; }),
+        hint:'Count the 5-minute jumps from one dot to the other.', steps:[`Start: ${tstr(...addMin(h, 0, a))}. End: ${tstr(...addMin(h, 0, b))}.`, `${b} − ${a} = ${d}.`, `Recess is ${d} minutes long.`] }; }),
     T(ALL, (R, l) => { const [h, m] = clockT(R, l, true), add = R.pick(l === 1 ? [10, 15, 30] : [20, 25, 35, 40, 45]), [eh, em] = addMin(h, m, add), ans = tstr(eh, em), A = name(R);
       return { q:`The clock shows when ${A} started cleaning. ${A} cleaned for ${add} minutes. When did ${A} finish?`, kind:'choice', a:ans, model:{ type:'clock', h, m },
         choices: choices(ans, [tstr(...addMin(h, m, add + 10)), tstr(...addMin(h, m, add - 10)), tstr(...addMin(h, m, add + 60))]),
         hint:'Read the start time on the clock. Then count on.', steps:[`Start: ${tstr(h, m)}.`, `Count on ${add} minutes.`, `${A} finished at ${ans}.`] }; }),
     T(ALL, (R, l) => { const h = R.int(1, 12); let a = R.int(0, 59), b = R.int(0, 59); while (b === a) b = R.int(0, 59);
       const sa = tstr(h, a), sb = tstr(h, b), ans = a > b ? sa : sb;
-      return { q:`Which time is later: ${sa} or ${sb}?`, kind:'choice', a:ans, choices:[sa, sb], hint:'Same hour, so compare the minutes.', steps:[`Both are in the ${h} o'clock hour.`, `${Math.max(a, b)} minutes is more than ${Math.min(a, b)} minutes.`, `${ans} is later.`] }; }),
+      return { q:`Which time is later: ${sa} or ${sb}?`, kind:'choice', a:ans, choices:[sa, sb], hint:'Same hour, so compare the minutes.', steps:[`Both are in the ${h} o'clock hour.`, `${Math.max(a, b)} ${pl(Math.max(a, b), 'minutes')} is more than ${Math.min(a, b)} ${pl(Math.min(a, b), 'minutes')}.`, `${ans} is later.`] }; }),
     T(ALL, (R, l) => { const k = R.int(0, 4);
-      const Q = [[`How many minutes are in ${l === 1 ? 1 : 2} ${l === 1 ? 'hour' : 'hours'}?`, (l === 1 ? 1 : 2) * 60, 'There are 60 minutes in 1 hour.'], ['How many minutes are in half an hour?', 30, 'Half of 60 is 30.'],
-        ['How many hours are in one day?', 24, 'A day has 12 a.m. hours and 12 p.m. hours.'], ['How many minutes are in a quarter of an hour?', 15, 'A quarter of 60 is 15.'], [`How many minutes are in 1 hour and ${l === 1 ? 10 : 25} minutes?`, l === 1 ? 70 : 85, 'Start with 60 minutes, then add the extra minutes.']][k];
-      return { q:Q[0], kind:'num', a:Q[1], hint:Q[2], steps:[Q[2], `The answer is ${Q[1]}.`] }; }),
-    T(ALL, (R, l) => { const ev = R.shuffle(['Reading','Math','Lunch','Recess','Art','Science']).slice(0, 3); let t = R.int(8, 10) * 60 + R.pick([0, 15, 30]); const rows = [];
+      // [question, answer, hint, steps]: the hint gives the way to the answer, not the answer
+      const x = l === 1 ? 10 : 25, Q = [
+        l === 1 ? ['How many minutes are in 1 hour?', 60, 'The long hand goes all the way around the clock in 1 hour. Count by 5s for each number.',
+            ['The long hand goes all the way around the clock in 1 hour.', 'Count by 5s for the 12 numbers: 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60.', 'So 1 hour is 60 minutes.']]
+          : ['How many minutes are in 2 hours?', 120, 'Each hour has 60 minutes. Add 60 for each hour.', ['Each hour has 60 minutes.', '60 + 60 = 120.', 'So 2 hours is 120 minutes.']],
+        ['How many minutes are in half an hour?', 30, 'An hour has 60 minutes. What is half of 60?', ['An hour has 60 minutes.', 'Half of 60 is 30, because 30 + 30 = 60.', 'So half an hour is 30 minutes.']],
+        ['How many hours are in one day?', 24, 'A day has 12 a.m. hours and 12 p.m. hours.', ['A day has 12 a.m. hours and 12 p.m. hours.', '12 + 12 = 24.', 'So one day has 24 hours.']],
+        ['How many minutes are in a quarter of an hour?', 15, 'In a quarter of an hour the long hand moves from the 12 to the 3. Count by 5s.',
+          ['In a quarter of an hour the long hand moves from the 12 to the 3.', 'Count by 5s: 5, 10, 15.', 'So a quarter of an hour is 15 minutes.']],
+        [`How many minutes are in 1 hour and ${x} minutes?`, 60 + x, 'Start with 60 minutes, then add the extra minutes.', ['1 hour is 60 minutes.', `60 + ${x} = ${60 + x}.`, `So it is ${60 + x} minutes.`]]][k];
+      return { q:Q[0], kind:'num', a:Q[1], hint:Q[2], steps:Q[3] }; }),
+    T(ALL, (R, l) => { const ev = R.shuffle(['Reading','Math','Music','Art','Science','Writing']).slice(0, 3); let t = R.int(8, 10) * 60 + R.pick([0, 15, 30]); const rows = [];
       ev.forEach(e => { const d = R.pick(l === 1 ? [30, 60] : [25, 30, 35, 40, 45, 50]); rows.push([e, ap(t), ap(t + d), d]); t += d; });
       const i = R.int(0, 2);
       return { q:`Look at the schedule. How many minutes long is ${rows[i][0]}?`, kind:'num', a:rows[i][3], unit:'minutes', model:{ type:'table', head:['Class','Starts','Ends'], rows:rows.map(r => r.slice(0, 3)) },
-        hint:'Count on from the start time to the end time.', steps:[`${rows[i][0]} starts at ${rows[i][1]} and ends at ${rows[i][2]}.`, `Count on: that is ${rows[i][3]} minutes.`] }; }),
+        hint:'Count on from the start time to the end time.', steps:[dot(`${rows[i][0]} starts at ${rows[i][1]} and ends at ${rows[i][2]}`), `Count on: that is ${rows[i][3]} minutes.`] }; }),
     T(ALL, (R, l) => { const h = R.int(1, 12), m = R.int(1, 11) * 5 + (l === 1 ? 0 : R.int(0, 4)), nh = h === 12 ? 1 : h + 1, ans = `${m} minutes after ${h}`;
-      return { q:'Which words tell the time on the clock?', kind:'choice', a:ans, model:{ type:'clock', h, m }, choices: choices(ans, [`${m} minutes after ${nh}`, `${60 - m} minutes after ${h}`, `${h} minutes after ${Math.round(m / 5) || 12}`]),
+      return { q:'Which words tell the time on the clock?', kind:'choice', a:ans, model:{ type:'clock', h, m }, choices: choices(ans, [`${m} minutes after ${nh}`, `${60 - m} ${pl(60 - m, 'minutes')} after ${h}`, `${h} ${pl(h, 'minutes')} after ${Math.round(m / 5) || 12}`]),
         hint:'The hour is the number the short hand has passed. Then count the minutes.', steps:[...readSteps(h, m), `It is ${tstr(h, m)}, or ${ans}.`] }; }),
-    T(L3, (R, l) => { const s = R.int(9, 11) * 60 + R.int(0, 11) * 5, d = R.pick([90, 105, 120, 135, 150, 165, 180, 75]), e = s + d, ev = R.pick(EVENTS);
-      return { q:`${cap(ev)} goes from ${ap(s)} to ${ap(e)}. How long is that?`, kind:'choice', a:dur(d), choices: choices(dur(d), [dur(d + 60), dur(d - 30), dur(d + 15), dur(d - 60)]),
-        hint:'Count the whole hours first, then the extra minutes. Noon is 12:00 p.m.', steps:[`Start at ${ap(s)}.`, `Count whole hours: ${Math.floor(d / 60)} ${pl(Math.floor(d / 60), 'hours')} gets to ${ap(s + Math.floor(d / 60) * 60)}.`, ...(d % 60 ? [`Then ${d % 60} more minutes gets to ${ap(e)}.`] : []), `It lasts ${dur(d)}.`] }; }),
+    T(L3, (R, l) => { const s = R.int(9, 11) * 60 + R.int(0, 11) * 5, d = R.pick([90, 105, 120, 135, 150, 165, 180, 75]), e = s + d, ev = evFor(R, d);
+      return { q:`${dot(`${cap(ev)} goes from ${ap(s)} to ${ap(e)}`)} How long is that?`, kind:'choice', a:dur(d), choices: choices(dur(d), [dur(d + 60), dur(d - 30), dur(d + 15)]),
+        hint:'Count the whole hours first, then the extra minutes. Noon is 12:00 p.m.', steps:[dot(`Start at ${ap(s)}`), dot(`Count whole hours: ${Math.floor(d / 60)} ${pl(Math.floor(d / 60), 'hours')} gets to ${ap(s + Math.floor(d / 60) * 60)}`), ...(d % 60 ? [dot(`Then ${d % 60} more minutes gets to ${ap(e)}`)] : []), `It lasts ${dur(d)}.`] }; }),
     T(L3, (R, l) => { const s = R.int(10, 11) * 60 + R.int(0, 11) * 5, d = R.pick([60, 90, 120, 150, 75, 105]), e = s + d, A = name(R);
       return { q:`${A} leaves for the park at ${ap(s)} and stays ${dur(d)}. What time does ${A} leave the park?`, kind:'choice', a:ap(e), choices: choices(ap(e), [ap(e).replace(/[ap]\.m\./, m => m === 'a.m.' ? 'p.m.' : 'a.m.'), ap(e + 60), ap(e - 30)]),
-        hint:'Add the hours, then the minutes. Watch for noon: after 11:59 a.m. comes 12:00 p.m.', steps:[`Start at ${ap(s)}.`, `Add ${dur(d)}.`, `${A} leaves at ${ap(e)}.`] }; })
+        hint:'Add the hours, then the minutes. Watch for noon: after 11:59 a.m. comes 12:00 p.m.', steps:[dot(`Start at ${ap(s)}`), `Add ${dur(d)}.`, dot(`${A} leaves at ${ap(e)}`)] }; })
   ];
   M['g3.time'] = { name:'Telling time & elapsed time', unit:'g3u8', gen(R, lvl){ return run(TIME, R, lvl); } };
 
@@ -937,7 +976,10 @@
     T(ALL, (R, l) => { const A = name(R), w = R.int(4, l === 1 ? 10 : 20), h = R.int(3, l === 1 ? 8 : 15), P = 2 * (w + h);
       return { q:`${A} glues ribbon around the edge of a picture that is ${w} inches wide and ${h} inches tall. How many inches of ribbon does ${A} use?`, kind:'num', a:P, unit:'inches',
         hint:'Ribbon around the edge is the perimeter.', steps:[`Two widths: ${w} + ${w} = ${2 * w}.`, `Two heights: ${h} + ${h} = ${2 * h}.`, `${2 * w} + ${2 * h} = ${P} inches.`] }; }),
-    T(ALL, (R, l) => { const A = name(R), sides = [psz(R, l), psz(R, l), psz(R, l), psz(R, l)].map(x => x * (l === 3 ? 10 : 1)), P = sum(sides);
+    // four sides can only close into a park when the longest is shorter than the other three together
+    T(ALL, (R, l) => { const A = name(R); let s, g = 0; do { s = [psz(R, l), psz(R, l), psz(R, l), psz(R, l)]; } while (2 * Math.max(...s) >= sum(s) && g++ < 50);
+      if (2 * Math.max(...s) >= sum(s)) s = [5, 6, 7, 8];
+      const sides = s.map(x => x * (l === 3 ? 10 : 1)), P = sum(sides);
       return { q:`${A} walks all the way around a park. The four sides are ${sides.slice(0, 3).join(', ')} and ${sides[3]} meters long. How far does ${A} walk?`, kind:'num', a:P, unit:'meters',
         hint:'Walking all the way around means add every side.', steps:[`${sides.join(' + ')} = ${P}.`, `${A} walks ${P} meters.`] }; }),
     T(ALL, (R, l) => { const u = R.pick(LUNIT), w = R.int(2, l === 1 ? 9 : 15), h = R.int(2, l === 1 ? 9 : 15), P = 2 * (w + h);
@@ -1031,10 +1073,12 @@
     T(ALL, (R, l) => { const w = R.int(3, l === 1 ? 6 : 10), h = R.int(2, l === 1 ? 5 : 9), A = w * h;
       return { q:`A floor is ${w} feet by ${h} feet. Each tile is 1 foot by 1 foot. How many tiles cover the floor?`, kind:'num', a:A, unit:'tiles',
         hint:'Each tile is one square foot. Area tells how many.', steps:[`Area = ${w} × ${h} = ${A} square feet.`, `Each tile covers 1 square foot.`, `${A} tiles.`] }; }),
-    T(ALL, (R, l) => { const k = R.int(0, 2), u = R.pick(LUNIT), w = R.int(2, 8), h = R.int(2, 8);
-      const ans = `square ${LU[u]}`;
-      return { q:`A rectangle is ${w} ${LU[u]} by ${h} ${LU[u]}. Which unit goes with its area?`, kind:'choice', a:ans, choices:[ans, LU[u]],
-        hint:'Area counts squares, so it uses square units.', steps:[`Area counts how many squares cover the shape.`, `So its area is ${w * h} ${ans}.`] }; }),
+    // area or perimeter at random, so each choice is right half the time (it only asked about area, and the longer choice was always right)
+    T(ALL, (R, l) => { const u = R.pick(LUNIT), w = R.int(2, 8), h = R.int(2, 8), askA = R.chance(0.5), sq = `square ${LU[u]}`, ans = askA ? sq : LU[u];
+      return { q:`A rectangle is ${w} ${LU[u]} by ${h} ${LU[u]}. Which unit goes with its ${askA ? 'area' : 'perimeter'}?`, kind:'choice', a:ans, choices:R.shuffle([LU[u], sq]),
+        hint:'Area counts squares, so it uses square units. Perimeter is a length around, so it uses the unit of the sides.',
+        steps: askA ? [`Area counts how many squares cover the shape.`, `The sides are in ${LU[u]}, so each square is a square ${pl(1, LU[u])} and the area is in ${sq}.`, `So its area is ${w * h} ${sq}.`]
+          : [`Perimeter is the length all the way around the shape.`, `A length uses the same unit as the sides: ${LU[u]}.`, `So its perimeter is ${w} + ${h} + ${w} + ${h} = ${2 * (w + h)} ${LU[u]}.`] }; }),
     T(ALL, (R, l) => { const w = R.int(2, l === 1 ? 5 : 8), h = R.int(2, l === 1 ? 5 : 8), A = w * h, P = 2 * (w + h), askA = R.chance(0.5);
       return { q:`This rectangle is ${w} units by ${h} units. What is its ${askA ? 'area' : 'perimeter'}?`, kind:'num', a:askA ? A : P, unit:askA ? 'square units' : 'units', model:{ type:'rect', w, h, grid:true, labels:true, unit:'' },
         hint: askA ? 'Area: count the squares inside, or multiply.' : 'Perimeter: add the sides all the way around.', steps: askA ? [`${w} × ${h} = ${A}.`, `The area is ${A} square units.`] : [`${w} + ${h} + ${w} + ${h} = ${P}.`, `The perimeter is ${P} units.`] }; })
@@ -1042,21 +1086,29 @@
   M['g3.area'] = { name:'Area', unit:'g3u8', gen(R, lvl){ return run(AREA, R, lvl); } };
 
   // ======================= g3.graphs =======================
+  // more(c, k): k more join one category, in words that fit the theme; cap: the most the whole graph can hold (March has 31 days)
+  const stuMore = (c, k) => `${k} more ${pl(k, 'students')} ${k === 1 ? 'chooses' : 'choose'} ${c.toLowerCase()}. Now how many students have chosen ${c.toLowerCase()}?`;
   const THEMES = [
-    { title:'Favorite Fruit', cats:['Apples','Bananas','Grapes','Pears','Peaches'], noun:'students', q:c => `How many students chose ${c.toLowerCase()}?` },
-    { title:'Pets in Our Class', cats:['Dogs','Cats','Fish','Birds','Hamsters'], noun:'pets', q:c => `How many ${c.toLowerCase()} are in the class?` },
-    { title:'Favorite Sport', cats:['Soccer','Baseball','Swimming','Tennis','Basketball'], noun:'students', q:c => `How many students chose ${c.toLowerCase()}?` },
-    { title:'Books Read This Month', cats:['Sam','Maya','Leo','Ava','Ben','Lily'], noun:'books', q:c => `How many books did ${c} read?` },
-    { title:'Cans Collected', cats:['Room 1','Room 2','Room 3','Room 4'], noun:'cans', q:c => `How many cans did ${c} collect?` },
-    { title:'Favorite Color', cats:['Red','Blue','Green','Purple','Yellow'], noun:'students', q:c => `How many students chose ${c.toLowerCase()}?` },
-    { title:'Birds at the Feeder', cats:['Robins','Cardinals','Blue jays','Sparrows'], noun:'birds', q:c => `How many ${c.toLowerCase()} came to the feeder?` },
-    { title:'Weather in March', cats:['Sunny','Cloudy','Rainy','Windy'], noun:'days', q:c => `How many days were ${c.toLowerCase()}?` },
-    { title:'Lunch Choices', cats:['Pizza','Tacos','Salad','Soup','Pasta'], noun:'lunches', q:c => `How many students chose ${c.toLowerCase()}?` },
-    { title:'Trees in the Park', cats:['Oak','Maple','Pine','Birch'], noun:'trees', q:c => `How many ${c.toLowerCase()} trees are in the park?` }
+    { title:'Favorite Fruit', cats:['Apples','Bananas','Grapes','Pears','Peaches'], noun:'students', q:c => `How many students chose ${c.toLowerCase()}?`, more:stuMore },
+    { title:'Pets in Our Class', cats:['Dogs','Cats','Fish','Birds','Hamsters'], noun:'pets', q:c => `How many ${c.toLowerCase()} are in the class?`,
+      more:(c, k) => `The class gets ${k} more ${pl(k, c.toLowerCase())}. How many ${c.toLowerCase()} are in the class now?` },
+    { title:'Favorite Sport', cats:['Soccer','Baseball','Swimming','Tennis','Basketball'], noun:'students', q:c => `How many students chose ${c.toLowerCase()}?`, more:stuMore },
+    { title:'Books Read This Month', cats:['Sam','Maya','Leo','Ava','Ben','Lily'], noun:'books', q:c => `How many books did ${c} read?`,
+      more:(c, k) => `${c} reads ${k} more ${pl(k, 'books')}. How many books has ${c} read now?` },
+    { title:'Cans Collected', cats:['Room 1','Room 2','Room 3','Room 4'], noun:'cans', q:c => `How many cans did ${c} collect?`,
+      more:(c, k) => `${c} collects ${k} more ${pl(k, 'cans')}. How many cans has ${c} collected now?` },
+    { title:'Favorite Color', cats:['Red','Blue','Green','Purple','Yellow'], noun:'students', q:c => `How many students chose ${c.toLowerCase()}?`, more:stuMore },
+    { title:'Birds at the Feeder', cats:['Robins','Cardinals','Blue jays','Sparrows'], noun:'birds', q:c => `How many ${c.toLowerCase()} came to the feeder?`,
+      more:(c, k) => `${k} more ${pl(k, c.toLowerCase())} ${k === 1 ? 'comes' : 'come'} to the feeder. How many ${c.toLowerCase()} have come in all?` },
+    { title:'Weather in March', cats:['Sunny','Cloudy','Rainy','Windy'], noun:'days', q:c => `How many days were ${c.toLowerCase()}?`, cap:31,
+      more:(c, k) => `If ${k} more ${pl(k, 'days')} had been ${c.toLowerCase()}, how many ${c.toLowerCase()} days would there be?` },
+    { title:'Lunch Choices', cats:['Pizza','Tacos','Salad','Soup','Pasta'], noun:'lunches', q:c => `How many students chose ${c.toLowerCase()}?`, more:stuMore },
+    { title:'Trees in the Park', cats:['Oak','Maple','Pine','Birch'], noun:'trees', q:c => `How many ${c.toLowerCase()} trees are in the park?`,
+      more:(c, k) => `The park plants ${k} more ${c.toLowerCase()} ${pl(k, 'trees')}. How many ${c.toLowerCase()} trees are in the park now?` }
   ];
   // a graph with values that sit exactly on a gridline (bars) or on whole/half pictures (picto)
   function graph(R, l, forceKind){
-    const th = R.pick(THEMES), n = R.chance(0.3) && th.cats.length >= 5 ? 5 : 4, cats = R.shuffle(th.cats.slice()).slice(0, n);
+    let th = R.pick(THEMES), cats; const n = R.chance(0.3) && th.cats.length >= 5 ? 5 : 4; cats = R.shuffle(th.cats.slice()).slice(0, n);
     const kind = forceKind || (l === 1 ? R.pick(['picto','bars']) : R.pick(['picto','bars','bars','table']));
     let vals, key = 1, step = 1;
     if (kind === 'picto'){
@@ -1069,12 +1121,18 @@
       if (!vals.includes(5 * step)) vals[R.int(0, n - 1)] = 5 * step;
       if (kind === 'table'){ vals = vals.map(v => v + (l === 1 ? 0 : R.int(0, step - 1))); for (let i = 1; i < n; i++) while (vals.slice(0, i).includes(vals[i])) vals[i]++; }
     }
+    // numbers too big for the theme (more than 31 days in March): keep the numbers, use a theme with no cap
+    if (th.cap && sum(vals) > th.cap){ th = R.pick(THEMES.filter(t => !t.cap && t.cats.length >= n)); cats = R.shuffle(th.cats.slice()).slice(0, n); }
     const model = kind === 'picto' ? { type:'picto', title:th.title, cats, vals, key } : kind === 'bars' ? { type:'bars', title:th.title, cats, vals } : { type:'table', head:[th.title, 'Number'], rows:cats.map((c, i) => [c, vals[i]]) };
-    const read = i => kind === 'picto' ? `${cats[i]} has ${vals[i] / key} ${pl(vals[i] / key, 'pictures')}. ${vals[i] / key} × ${key} = ${vals[i]}.`
-      : kind === 'bars' ? `Go to the top of the ${cats[i]} bar and look across: ${vals[i]}.` : `Find ${cats[i]} in the table: ${vals[i]}.`;
+    // a half picture is said in words ("7 and a half pictures"), never as 7.5
+    const read = i => { const v = vals[i], w = Math.floor(v / key);
+      if (kind === 'picto') return v % key ? `The row for ${cats[i]} has ${w} and a half pictures. ${w} × ${key} = ${w * key}, and half of ${key} is ${key / 2}. ${w * key} + ${key / 2} = ${v}.`
+        : `The row for ${cats[i]} has ${w} ${pl(w, 'pictures')}. ${w} × ${key} = ${v}.`;
+      return kind === 'bars' ? `Go to the top of the ${cats[i]} bar and look across: ${v}.` : `Find ${cats[i]} in the table: ${v}.`; };
     const keyStep = kind === 'picto' ? [`Look at the key: each picture means ${key}.`] : [];
     const look = kind === 'picto' ? 'Count the pictures and use the key. ' : kind === 'bars' ? 'Read the top of each bar against the numbers on the side. ' : 'Read the numbers in the table. ';
-    return { th, cats, vals, key, step, kind, model, read, keyStep, look, n };
+    const where = kind === 'table' ? 'in the table' : 'on the graph', parts = kind === 'bars' ? 'bars' : 'rows';
+    return { th, cats, vals, key, step, kind, model, read, keyStep, look, n, where, parts };
   }
   function two(R, G){ let i = R.int(0, G.n - 1), j = R.int(0, G.n - 1); while (j === i) j = R.int(0, G.n - 1); if (G.vals[i] < G.vals[j]) [i, j] = [j, i]; return [i, j]; }
   const gq = (G, q, a, hint, steps, x) => Object.assign({ q, kind:'num', a, model:G.model, hint:G.look + hint, steps:[...G.keyStep, ...steps].slice(-5) }, x || {});
@@ -1087,7 +1145,7 @@
     T(ALL, (R, l) => { const G = graph(R, l), [i, j] = two(R, G), s = G.vals[i] + G.vals[j];
       return gq(G, `How many ${G.th.noun} for ${G.cats[i]} and ${G.cats[j]} together?`, s, '"Together" means add.', [G.read(i), G.read(j), `${G.vals[i]} + ${G.vals[j]} = ${s}.`]); }),
     T(ALL, (R, l) => { const G = graph(R, l), t = sum(G.vals);
-      return gq(G, `How many ${G.th.noun} are shown in all on the graph?`, t, 'Read every number, then add them all.', [`Read each one: ${G.cats.map((c, i) => `${c} ${G.vals[i]}`).join(', ')}.`, `${G.vals.join(' + ')} = ${t}.`]); }),
+      return gq(G, `How many ${G.th.noun} are shown ${G.where} in all?`, t, 'Read every number, then add them all.', [`Read each one: ${G.cats.map((c, i) => `${c} ${G.vals[i]}`).join(', ')}.`, `${G.vals.join(' + ')} = ${t}.`]); }),
     T(ALL, (R, l) => { const G = graph(R, l), m = Math.max(...G.vals), i = G.vals.indexOf(m);
       return gq(G, 'Which one has the most?', G.cats[i], 'Look for the longest bar, the most pictures, or the biggest number.', [`The greatest number is ${m}.`, `That is ${G.cats[i]}.`], { kind:'choice', a:G.cats[i], choices:G.cats.slice() }); }),
     T(ALL, (R, l) => { const G = graph(R, l), m = Math.min(...G.vals), i = G.vals.indexOf(m);
@@ -1099,14 +1157,15 @@
     T(ALL, (R, l) => { const G = graph(R, l), i = R.int(0, G.n - 1);
       return gq(G, `Which one has exactly ${G.vals[i]}?`, G.cats[i], 'Check each one until you find a match.', [G.read(i), `So the answer is ${G.cats[i]}.`], { kind:'choice', a:G.cats[i], choices:G.cats.slice() }); }),
     T(ALL, (R, l) => { const G = graph(R, l), s = G.vals.slice().sort((a, b) => a - b), th = s[R.int(0, G.n - 2)], c = G.vals.filter(v => v > th).length;
-      return gq(G, `How many of the ${G.n} choices on the graph have more than ${th}?`, c, `Find each number and check if it is more than ${th}.`, [`The numbers are ${G.vals.join(', ')}.`, `More than ${th}: ${G.vals.filter(v => v > th).join(', ')}.`, `That is ${c}.`]); }),
+      return gq(G, `How many ${G.parts} ${G.where} show more than ${th}?`, c, `Find each number and check if it is more than ${th}.`, [`The numbers are ${G.vals.join(', ')}.`, `More than ${th}: ${G.vals.filter(v => v > th).join(', ')}.`, `That is ${c}.`]); }),
     T(ALL, (R, l) => { const G = graph(R, l), [i, j] = two(R, G), tr = R.chance(0.5), st = tr ? `The number for ${G.cats[i]} is greater than the number for ${G.cats[j]}.` : `The number for ${G.cats[j]} is greater than the number for ${G.cats[i]}.`, ans = tr ? 'True' : 'False';
       return gq(G, `True or false? ${st}`, ans, 'Read both numbers and compare.', [G.read(i), G.read(j), `${G.vals[i]} > ${G.vals[j]}, so it is ${ans.toLowerCase()}.`], { kind:'choice', a:ans, choices:['True','False'] }); }),
     T(ALL, (R, l) => { const G = graph(R, l), i = R.int(0, G.n - 1), k = l === 1 ? R.int(1, 5) : R.pick([2, 3, 5, 10]), a = G.vals[i] + k;
-      return gq(G, `If ${k} more join ${G.cats[i]}, how many will ${G.cats[i]} have?`, a, 'Read the number now. Then add.', [G.read(i), `${G.vals[i]} + ${k} = ${a}.`]); }),
+      if (G.th.cap && sum(G.vals) + k > G.th.cap) return GRAPHS[0](R, l);
+      return gq(G, G.th.more(G.cats[i], k), a, 'Read the number now. Then add.', [G.read(i), `${G.vals[i]} + ${k} = ${a}.`]); }),
     T(ALL, (R, l) => { const G = graph(R, l), mx = Math.max(...G.vals), mn = Math.min(...G.vals);
       return gq(G, 'What is the difference between the greatest and the least?', mx - mn, 'Find the biggest and the smallest. Subtract.', [`Greatest: ${mx}.`, `Least: ${mn}.`, `${mx} − ${mn} = ${mx - mn}.`]); }),
-    T(ALL, (R, l) => { const G = graph(R, l, 'picto'), k = R.int(2, 9), v = k * G.key, c = R.pick(['Ella','Kim','Room 5','Gus']);
+    T(ALL, (R, l) => { const G = graph(R, l, 'picto'), k = R.int(2, 9), v = k * G.key;
       return gq(G, `In this graph, how many pictures would show ${v}?`, k, `Each picture means ${G.key}. How many ${G.key}s make ${v}?`, [`Each picture = ${G.key}.`, `${v} ÷ ${G.key} = ${k}.`, `Draw ${k} ${pl(k, 'pictures')}.`]); }),
     T(L23, (R, l) => { const G = graph(R, l, 'picto'); if (G.key % 2) return GRAPHS[0](R, l);
       return gq(G, 'In this graph, what does half of a picture stand for?', G.key / 2, 'A whole picture is the key. Half a picture is half of that.', [`A whole picture = ${G.key}.`, `Half of ${G.key} is ${G.key / 2}.`]); }),
@@ -1130,29 +1189,43 @@
   M['g3.graphs'] = { name:'Bar graphs & picture graphs', unit:'g3u1', gen(R, lvl){ return run(GRAPHS, R, lvl); } };
 
   // ======================= g3.units =======================
-  // [thing, best unit, other units]
+  // [thing, best unit, other units]. No other unit may also fit: a door is often measured in inches, so it is not offered,
+  // and "a big pot of soup" (gallons fit as well as quarts) became a juice box
   const U_LEN = [['a potato','inches',['feet','yards','miles']], ['a pencil','inches',['yards','feet','miles']], ['your classroom','feet',['inches','miles']], ['a soccer field','yards',['inches','miles']],
     ['the drive to Grandma\'s house','miles',['feet','inches','yards']], ['a school bus','feet',['inches','miles']], ['your thumb','inches',['feet','yards','miles']], ['a football field','yards',['inches','miles']],
-    ['a bike trail through the state park','miles',['inches','feet']], ['a door','feet',['miles','inches']], ['a paper clip','inches',['feet','yards','miles']], ['a trip across the state','miles',['inches','feet','yards']]];
+    ['a bike trail through the state park','miles',['inches','feet']], ['a door','feet',['miles']], ['a paper clip','inches',['feet','yards','miles']], ['a trip across the state','miles',['inches','feet','yards']]];
   const U_MET = [['a crayon','centimeters',['meters']], ['a swimming pool','meters',['centimeters']], ['a ladybug','centimeters',['meters']], ['a hallway at school','meters',['centimeters']],
     ['a fork','centimeters',['meters']], ['a soccer field','meters',['centimeters']], ['an eraser','centimeters',['meters']], ['a basketball court','meters',['centimeters']]];
   const U_WT = [['a turkey','pounds',['ounces']], ['a slice of bread','ounces',['pounds']], ['a bag of apples','pounds',['ounces']], ['a strawberry','ounces',['pounds']],
     ['a dog','pounds',['ounces']], ['a letter in the mail','ounces',['pounds']], ['a bowling ball','pounds',['ounces']], ['a pencil','ounces',['pounds']]];
   const U_MASS = [['a paper clip','grams',['kilograms']], ['a watermelon','kilograms',['grams']], ['a feather','grams',['kilograms']], ['a bicycle','kilograms',['grams']], ['a grape','grams',['kilograms']], ['a big bag of rice','kilograms',['grams']]];
   const U_CAP = [['a bathtub of water','gallons',['cups']], ['a glass of milk','cups',['gallons']], ['a fish tank','gallons',['cups','quarts']], ['a mug of hot cocoa','cups',['gallons','quarts']],
-    ['a big pot of soup','quarts',['cups','gallons']], ['a swimming pool','gallons',['cups','quarts']], ['a bowl of cereal','cups',['gallons']], ['a pitcher of lemonade','quarts',['gallons','cups']]];
-  const U_ALL = [U_LEN, U_MET, U_WT, U_MASS, U_CAP];
+    ['a juice box','cups',['gallons','quarts']], ['a swimming pool','gallons',['cups','quarts']], ['a bowl of cereal','cups',['gallons']], ['a pitcher of lemonade','quarts',['gallons','cups']]];
   // [thing, good estimate number, unit, wrong units]
   const EST = [['a pencil', 7, 'inches', ['feet','yards']], ['a dog', 30, 'pounds', ['ounces']], ['a door', 2, 'meters', ['centimeters']], ['a paper clip', 1, 'gram', ['kilogram']],
     ['a juice box', 1, 'cup', ['gallon']], ['a car', 15, 'feet', ['inches','miles']], ['a book', 1, 'pound', ['ounce']], ['a milk jug', 1, 'gallon', ['cup']],
     ['a new crayon', 9, 'centimeters', ['meters']], ['a baby', 8, 'pounds', ['ounces']], ['a bathtub', 40, 'gallons', ['cups']], ['a backpack', 3, 'kilograms', ['grams']],
     ['a slice of cheese', 1, 'ounce', ['pound']], ['a bed', 2, 'meters', ['centimeters']], ['a teacher\'s desk', 5, 'feet', ['inches','miles']], ['a walk across town', 2, 'miles', ['feet','inches']]];
-  const BENCH = [['about 1 inch long','a paper clip',['a baseball bat','a door','a car']], ['about 1 foot long','a ruler',['a paper clip','a school bus','a grape']], ['about 1 yard long','a baseball bat',['a paper clip','a crayon','a school bus']],
+  // [amount, the thing that is about that amount, things that are not]. The right thing is the longest choice in 3 of the 11.
+  const BENCH = [['about 1 inch long','a paper clip',['a baseball bat','a door','a car']], ['about 1 foot long','a ruler',['a paper clip','a school bus','a grape']], ['about 1 yard long','a baseball bat',['a paper clip','a crayon','a football field']],
     ['about 1 meter long','a guitar',['an ant','a crayon','a house']], ['about 1 centimeter wide','your fingernail',['your arm','a desk','a door']], ['about 1 pound','a loaf of bread',['a car','a feather','a piano']],
-    ['about 1 ounce','a slice of bread',['a bowling ball','a dog','a car']], ['about 1 gallon','a milk jug',['a spoon','a cup of tea','a bathtub']], ['about 1 cup','a mug of cocoa',['a bathtub','a swimming pool','a raindrop']],
+    ['about 1 ounce','a slice of bread',['a bowling ball','a dog','a Thanksgiving turkey']], ['about 1 gallon','a milk jug',['a spoon','a cup of tea','a bathtub']], ['about 1 cup','a mug of cocoa',['a bathtub','a swimming pool','a raindrop']],
     ['about 1 kilogram','a pineapple',['a paper clip','a school bus','a feather']], ['about 1 gram','a paper clip',['a pineapple','a bicycle','a dog']]];
+  // two things, each [thing, an amount it really is, the fact]. Each pair is asked both ways, so the bigger thing is the
+  // answer half the time and the smaller thing the other half
+  const NEAR = [[['a cat','weigh about 10 pounds','A cat weighs about 10 pounds.'], ['a horse','weigh about 1,000 pounds','A horse weighs about 1,000 pounds.']],
+    [['a car','weigh about 3,000 pounds','A car weighs about 3,000 pounds.'], ['a bicycle','weigh about 25 pounds','A bicycle weighs about 25 pounds.']],
+    [['a school bus','be about 40 feet long','A school bus is about 40 feet long.'], ['a car','be about 15 feet long','A car is about 15 feet long.']],
+    [['an apple','weigh about 150 grams','An apple weighs about 150 grams.'], ['a watermelon','weigh about 5 kilograms','A watermelon weighs about 5 kilograms. That is 5,000 grams.']],
+    [['a paper clip','weigh about 1 gram','A paper clip weighs about 1 gram.'], ['a pineapple','weigh about 1 kilogram','A pineapple weighs about 1 kilogram. That is 1,000 grams.']],
+    [['a slice of bread','weigh about 1 ounce','A slice of bread weighs about 1 ounce.'], ['a turkey','weigh about 15 pounds','A turkey weighs about 15 pounds. That is 240 ounces.']],
+    [['a bathtub','hold about 40 gallons of water','A bathtub holds about 40 gallons of water.'], ['a milk jug','hold about 1 gallon','A milk jug holds about 1 gallon.']],
+    [['a door','be about 7 feet tall','A door is about 7 feet tall.'], ['a pencil','be about 7 inches long','A pencil is about 7 inches long.']],
+    [['a crayon','be about 9 centimeters long','A crayon is about 9 centimeters long.'], ['a bed','be about 2 meters long','A bed is about 2 meters long.']]];
   const CONV = [['inches','foot',12], ['feet','yard',3], ['centimeters','meter',100], ['ounces','pound',16], ['cups','pint',2], ['pints','quart',2], ['quarts','gallon',4]];
   const ORDER = [['inches','feet','yards','miles'], ['centimeters','meters'], ['cups','pints','quarts','gallons'], ['ounces','pounds'], ['grams','kilograms']];
+  // where a unit sits in its ORDER list (plural or singular), to tell whether a wrong unit is too small or too big
+  const USIZE = {}; ORDER.forEach(o => o.forEach((u, i) => { USIZE[u] = i; USIZE[pl(1, u)] = i; }));
   function unitQ(R, list, verb){ const it = R.pick(list), opts = [it[1], ...R.shuffle(it[2].slice()).slice(0, 2)];
     return { q:`Which unit would you use to ${verb} ${it[0]}?`, kind:'choice', a:it[1], choices:opts,
       hint:'Picture the object. Use small units for small things and big units for big things.', steps:[`Think about how big ${it[0]} is.`, `${cap(it[1])} make sense for something that size.`, `So use ${it[1]}.`] }; }
@@ -1166,16 +1239,22 @@
     T(ALL, (R, l) => unitQ(R, U_MASS, 'find the mass of')),
     T(ALL, (R, l) => unitQ(R, U_CAP, 'measure how much liquid is in')),
     T(ALL, (R, l) => { const e = R.pick(EST), ans = `${e[1]} ${e[2]}`;
+      const say = (w, us) => us.length ? [`${us.map(u => `${e[1]} ${u}`).join(' or ')} would be much too ${w}.`] : [];
       return { q:`Which is the best estimate for ${e[0]}?`, kind:'choice', a:ans, choices: choices(ans, e[3].map(u => `${e[1]} ${u}`)),
-        hint:'The number is the same in every choice. Which unit makes sense for that size?', steps:[`Picture ${e[0]}.`, `${e[1]} ${e[3][0]} would be much too ${['inches','ounces','ounce','cups','cup','centimeters','gram','grams'].includes(e[3][0]) ? 'small' : 'big'}.`, `${ans} makes sense.`] }; }),
+        hint:'The number is the same in every choice. Which unit makes sense for that size?',
+        steps:[`Picture ${e[0]}.`, ...say('small', e[3].filter(u => USIZE[u] < USIZE[e[2]])), ...say('big', e[3].filter(u => USIZE[u] > USIZE[e[2]])), `${ans} makes sense.`] }; }),
     T(ALL, (R, l) => { const b = R.pick(BENCH), ans = b[1];
       return { q:`Which is ${b[0]}?`, kind:'choice', a:ans, choices: choices(ans, b[2]), hint:'Think of things you know that are that size.', steps:[`${cap(b[1])} is ${b[0]}.`, `The others are much bigger or much smaller.`] }; }),
     T(ALL, (R, l) => { const o = R.pick(ORDER), i = R.int(0, o.length - 2), j = R.int(i + 1, o.length - 1), longer = R.chance(0.5);
       const ws = o[0] === 'inches' || o[0] === 'centimeters' ? ['longer','shorter'] : o[0] === 'cups' ? ['more','less'] : ['heavier','lighter'], a1 = pl(1, o[i]), a2 = pl(1, o[j]), ans = longer ? `1 ${a2}` : `1 ${a1}`;
       return { q:`Which is ${longer ? ws[0] : ws[1]}${o[0] === 'cups' ? ' liquid' : ''}: 1 ${a1} or 1 ${a2}?`, kind:'choice', a:ans, choices:[`1 ${a1}`, `1 ${a2}`],
         hint:`Put the units in order from smallest to biggest: ${o.join(', ')}.`, steps:[`From smallest to biggest: ${o.join(', ')}.`, `So ${ans} is ${longer ? ws[0] : ws[1]}.`] }; }),
-    T(ALL, (R, l) => { const o = R.pick(ORDER.filter(x => x.length >= 3)), small = R.chance(0.5), ans = small ? o[0] : o[o.length - 1];
-      return { q:`Which unit is the ${small ? 'smallest' : 'largest'}?`, kind:'choice', a:ans, choices:R.shuffle(o.slice()), hint:'Picture one of each unit.', steps:[`In order: ${o.join(', ')}.`, `The ${small ? 'smallest' : 'largest'} is ${ans}.`] }; }),
+    // the smallest, the largest, or the one between two others. Inches and gallons, an end of each list, are its longest
+    // names, so asking only for the ends made the longest choice right half the time
+    T(ALL, (R, l) => { const o = R.pick(ORDER.filter(x => x.length >= 3)), w = R.int(0, 2), i = w === 0 ? 0 : w === 1 ? o.length - 1 : R.int(1, o.length - 2), ans = o[i];
+      const q = w === 0 ? 'Which unit is the smallest?' : w === 1 ? 'Which unit is the largest?' : `Which unit is bigger than ${art(pl(1, o[i - 1]))} but smaller than ${art(pl(1, o[i + 1]))}?`;
+      return { q, kind:'choice', a:ans, choices:R.shuffle(o.slice()), hint:'Picture one of each unit.',
+        steps:[`In order: ${o.join(', ')}.`, w === 0 ? `The smallest is ${ans}.` : w === 1 ? `The largest is ${ans}.` : `${cap(ans)} come between ${o[i - 1]} and ${o[i + 1]}.`] }; }),
     T(ALL, (R, l) => { const c = R.pick(l === 1 ? CONV.slice(0, 3) : CONV);
       return { q:`How many ${c[0]} are in 1 ${c[1]}?`, kind:'num', a:c[2], unit:c[0], hint:'This is a fact to remember.', steps:[`1 ${c[1]} = ${c[2]} ${c[0]}.`] }; }),
     T(L23, (R, l) => { const c = R.pick(CONV.filter(x => x[2] <= 16)), n = R.int(2, l === 2 ? 3 : 5), a = n * c[2];
@@ -1183,7 +1262,7 @@
     T(ALL, (R, l) => { const max = l === 1 ? 8 : 12, half = l > 1 && R.chance(0.5), x = R.int(2, max - 1) + (half ? 0.5 : 0), ans = half ? `${Math.floor(x)} 1/2 inches` : `${x} inches`;
       const fx = v => Number.isInteger(v) ? `${v} inches` : `${Math.floor(v)} 1/2 inches`;
       return { q:'A pencil starts at 0 on the ruler and ends at the dot. How long is it?', kind:'choice', a:ans, model:{ type:'numberline', min:0, max, step:0.5, label:1, points:[{ x, label:'' }] },
-        choices: choices(ans, [fx(x + 1), fx(x - 0.5), fx(x + 0.5), fx(x - 1)]), hint:'Each number is 1 inch. A short tick in the middle is a half inch.', steps:[`Start at 0. The end is at ${half ? Math.floor(x) + ' and a half' : x}.`, `So it is ${ans} long.`] }; }),
+        choices: choices(ans, [fx(x + 1), fx(x - 0.5), fx(x + 0.5)]), hint:'Each number is 1 inch. A short tick in the middle is a half inch.', steps:[`Start at 0. The end is at ${half ? Math.floor(x) + ' and a half' : x}.`, `So it is ${ans} long.`] }; }),
     T(ALL, (R, l) => { const max = l === 1 ? 10 : 15, a = R.int(0, 4), b = R.int(a + 2, max);
       return { q:'A ribbon lies along this centimeter ruler from one dot to the other. How long is the ribbon?', kind:'num', a:b - a, unit:'cm', model:{ type:'numberline', min:0, max, step:1, label:1, points:[{ x:a, label:'' }, { x:b, label:'' }] },
         hint:'Count the centimeter spaces between the dots, or subtract.', steps:[`One end is at ${a}, the other is at ${b}.`, `${b} − ${a} = ${b - a}.`, `The ribbon is ${b - a} cm long.`] }; }),
@@ -1191,9 +1270,8 @@
       return { q:`Which tool would you use to measure ${T2[0]}?`, kind:'choice', a:ans, choices: choices(ans, ['a scale','a measuring cup','a ruler or measuring tape','a clock'].filter(x => x !== ans && !(ans === 'a ruler' && x === 'a ruler or measuring tape'))),
         hint:'Rulers measure length, scales measure weight, measuring cups measure liquid.', steps:[`Measuring ${T2[0]} needs ${ans}.`] }; }),
     T(L3, (R, l) => { const c = R.pick([['feet','inches',12], ['yards','feet',3], ['pounds','ounces',16], ['quarts','pints',2], ['gallons','quarts',4]]), n = R.int(2, 4), big = n * c[2], other = big + R.pick([-c[2] + 1, 2, -2, 5]);
-      if (other === big) return UNITS[0](R, l);
       const A = `${n} ${c[0]}`, B = `${other} ${c[1]}`, ans = big > other ? A : B;
-      return { q:`Which is more: ${A} or ${B}?`, kind:'choice', a:ans, choices:[A, B], hint:`Change ${c[0]} into ${c[1]} first. 1 ${pl(1, c[0]) === 'feet' ? 'foot' : pl(1, c[0])} = ${c[2]} ${c[1]}.`,
+      return { q:`Which is more: ${A} or ${B}?`, kind:'choice', a:ans, choices:[A, B], hint:`Change ${c[0]} into ${c[1]} first. 1 ${pl(1, c[0])} = ${c[2]} ${c[1]}.`,
         steps:[`${A} = ${n} × ${c[2]} = ${big} ${c[1]}.`, `Compare ${big} and ${other}.`, `${ans} is more.`] }; }),
     T(L23, (R, l) => { const A = name(R), n = R.int(2, 6), k = R.pick([['yards','feet',3], ['feet','inches',12]]), a = n * k[2];
       return { q:`${A} has a rope that is ${n} ${k[0]} long. How many ${k[1]} long is the rope?`, kind:'num', a, unit:k[1], hint:`1 ${k[0] === 'feet' ? 'foot' : 'yard'} = ${k[2]} ${k[1]}.`, steps:[`Each ${k[0] === 'feet' ? 'foot' : 'yard'} is ${k[2]} ${k[1]}.`, `${n} × ${k[2]} = ${a}.`, `The rope is ${a} ${k[1]} long.`] }; }),
@@ -1203,8 +1281,11 @@
       return { q:`${A}'s backpack weighs ${a} ${u}. ${A} takes out books that weigh ${b} ${pl(b, u)}. How much does the backpack weigh now?`, kind:'num', a:a - b, unit:u, hint:'Taking out means subtract.', steps:[`${a} − ${b} = ${a - b}.`, `It weighs ${a - b} ${u}.`] }; }),
     T(ALL, (R, l) => { const d = R.pick([['a cup','cups'], ['a liter','liters'], ['a quart','quarts']]), n = R.int(2, l === 1 ? 5 : 9), m = R.int(2, l === 1 ? 4 : 6), A = name(R);
       return { q:`${A} pours ${n} ${d[1]} of water into a bucket, then ${m} more ${d[1]}. How many ${d[1]} of water are in the bucket?`, kind:'num', a:n + m, unit:d[1], hint:'Add the two amounts.', steps:[`${n} + ${m} = ${n + m}.`, `There are ${n + m} ${d[1]}.`] }; }),
-    T(ALL, (R, l) => { const o = R.pick([['a car','a bicycle','pounds'], ['a horse','a cat','pounds'], ['a watermelon','an apple','grams'], ['a school bus','a car','feet'], ['a bathtub','a sink','gallons']]), ans = o[0];
-      return { q:`Which is more likely to measure 100 ${o[2]}: ${o[0]} or ${o[1]}?`, kind:'choice', a:ans, choices:[o[0], o[1]], hint:`Think about which one is bigger.`, steps:[`${cap(o[0])} is much bigger than ${o[1]}.`, `So ${ans} is more likely to be 100 ${o[2]}.`] }; })
+    // the answer is the one the amount fits (the old type keyed the bigger one: a watermelon "more likely" than an apple to be 100 grams).
+    // Either thing of a pair can be asked about, and the two are named in a random order
+    T(ALL, (R, l) => { const [near, far] = R.shuffle(R.pick(NEAR).slice()), ans = near[0], [x, y] = R.shuffle([near[0], far[0]]);
+      return { q:`Which is more likely to ${near[1]}: ${x} or ${y}?`, kind:'choice', a:ans, choices:[x, y], hint:'Picture each one. Which one is close to that amount?',
+        steps:[near[2], far[2], `So ${ans} is more likely to ${near[1]}.`] }; })
   ];
   M['g3.units'] = { name:'Choose the unit', unit:'g3u8', gen(R, lvl){ return run(UNITS, R, lvl); } };
 })();

@@ -2,7 +2,7 @@
 // Denominators 2, 3, 4, 5, 6, 8 and 10 only. Region (area), length (number line, fraction strips) and set models;
 // naming, comparing, composing and decomposing fractions, and improper fractions and mixed numbers made of unit fractions.
 // Contract: see g3.js. Every answer is computed from the generated numbers, and every drawing is built from the same numbers.
-// Adds six skills: g3.fracname, g3.fracline, g3.fracset, g3.fraccmp, g3.fracdecomp, g3.fracmixed.
+// Adds seven skills: g3.fracname, g3.fracline, g3.fracset, g3.fraccmp, g3.fracdecomp, g3.fracmixed, g3.fracpic.
 (function(){
   const M = window.MathSkills = window.MathSkills || {};
 
@@ -20,12 +20,14 @@
   const fw = (k, d) => `${NUMW[k]} ${k === 1 ? FNAME[d][0] : FNAME[d][1]}`; // "three eighths"
   const pn = (d, k) => k === 1 ? FNAME[d][0] : FNAME[d][1];               // "eighth" / "eighths"
   const pl = (n, one, many) => n === 1 ? one : (many || one + 's');
+  // a value and its unit, plural only above 1: "3/4 yard", "4/4 mile", "1 1/4 yards"
+  const withU = (s, one, many) => `${s} ${val(s) > 1 ? many : one}`;
   const fr = (n, d) => `${n}/${d}`;
   // a mixed number (or a whole number when nothing is left over)
   function mx(n, d){ const w = Math.floor(n / d), r = n % d; return r ? (w ? `${w} ${r}/${d}` : `${r}/${d}`) : String(w); }
   const range = (a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(i); return o; };
   const sum = a => a.reduce((x, y) => x + y, 0);
-  const ALL = [1, 2, 3], L12 = [1, 2], L23 = [2, 3], L1 = [1], L3 = [3];
+  const ALL = [1, 2, 3], L23 = [2, 3];
   function T(lv, f){ f.lv = lv; return f; }
   function run(types, R, lvl){ const ok = types.filter(t => t.lv.includes(lvl)); return R.pick(ok)(R, lvl); }
   const den = (R, l, min) => R.pick(DEN[l].filter(d => d >= (min || 2)));
@@ -103,7 +105,7 @@
   const cutM = (cuts) => ({ type:'polygon', pts:SQ, cuts, noDots:true });
 
   // contexts
-  const WHOLE = [['pizza','slices'], ['pie','slices'], ['cake','pieces'], ['sandwich','pieces'], ['chocolate bar','pieces'], ['garden','beds'], ['quilt','squares'], ['brownie pan','brownies'], ['window','panes'], ['flag','stripes']];
+  const WHOLE = [['pizza','slices'], ['pie','slices'], ['cake','pieces'], ['sandwich','pieces'], ['chocolate bar','pieces'], ['garden','beds'], ['quilt','squares'], ['pan of brownies','brownies'], ['window','panes'], ['flag','stripes']];
   const COLORS = ['red','blue','green','yellow','orange','purple'];
   const SETS = [['marbles','marble'], ['crayons','crayon'], ['balloons','balloon'], ['buttons','button'], ['stickers','sticker'], ['apples','apple'], ['fish','fish'], ['cars','car'], ['beads','bead'], ['blocks','block']];
   const GROUPS = [['kids in a group','kid'], ['students on a team','student'], ['children at the park','child'], ['friends at a party','friend']];
@@ -125,28 +127,32 @@
     T(ALL, (R, l) => { const d = R.pick([2, 3, 4, 5, 6].filter(x => x <= (l === 1 ? 4 : 6))), equal = R.chance(.5), ans = equal ? 'Yes' : 'No';
       return { q:`Is this square cut into ${FNAME[d][1]}?`, kind:'choice', a:ans, choices:YN, model:cutM(cutsFor(d, equal, R)),
         hint:`${cap(FNAME[d][1])} means ${d} EQUAL parts. Are all the parts the same size?`, steps:[`Count the parts: there are ${d}.`, equal ? 'All the parts are the same size.' : 'The parts are NOT all the same size.', equal ? `So yes, these are ${FNAME[d][1]}.` : `So no. Parts must be equal to be ${FNAME[d][1]}.`] }; }),
-    T(L23, (R, l) => { const d = R.pick([2, 3, 4, 5]), A = name(R), equal = R.chance(.4), ans = equal ? 'Yes' : 'No';
-      return { q:`${A} shaded one part and says it shows 1/${d}. Is ${A} right?`, kind:'choice', a:ans, choices:YN, model:cutM(cutsFor(d, equal, R)),
-        hint:'A fraction like 1/' + d + ' needs the whole cut into equal parts.', steps:[`The square has ${d} parts.`, equal ? 'The parts are equal.' : 'The parts are not equal sizes.', equal ? `So one part is 1/${d}. ${A} is right.` : `So one part is not 1/${d}. ${A} is not right.`] }; }),
+    T(L23, (R, l) => { const d = R.pick([2, 3, 4, 5]), A = name(R), equal = R.chance(.5), ans = equal ? 'Yes' : 'No';
+      // (it asks about every part: the drawing shades none, and with unequal parts one of them can still be exactly 1/d.
+      // A is right half the time, so "No" is not the safe guess)
+      return { q:`${A} says each part of this square is 1/${d}. Is ${A} right?`, kind:'choice', a:ans, choices:YN, model:cutM(cutsFor(d, equal, R)),
+        hint:'A fraction like 1/' + d + ' needs the whole cut into equal parts.', steps:[`The square has ${d} parts.`, equal ? 'The parts are equal.' : 'The parts are not equal sizes.', equal ? `So each part is 1/${d}. ${A} is right.` : `So the parts are not all 1/${d}. ${A} is not right.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), ans = FNAME[d][1], others = DENS.filter(x => x !== d).map(x => FNAME[x][1]);
       return { q:'What do we call these equal parts?', kind:'choice', a:ans, choices:choices(ans, R.shuffle(others)), model:fracM(d, 0, shp(R)),
         hint:'Count the equal parts. 2 parts are halves, 3 are thirds, 4 are fourths...', steps:[`There are ${d} equal parts.`, `Each part is one ${FNAME[d][0]}.`, `So they are ${ans}.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), k = numOf(R, d), ans = fr(k, d);
       return { q:`How do you write "${fw(k, d)}" as a fraction?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle([fr(d, k), fr(k + 1, d), fr(1, d), fr(k, d === 10 ? 8 : d + 2), fr(d - k, d)])),
         hint:'The first word is the top number. The second word tells how many equal parts.', steps:[`"${NUMW[k]}" is the numerator: ${k}.`, `"${pn(d, k)}" means ${d} equal parts: the denominator ${d}.`, `So it is ${ans}.`] }; }),
-    T(L23, (R, l) => { const d = den(R, l), k = numOf(R, d), ans = fw(k, d), ws = [fw(d - k, d), FNAME[k] ? `${NUMW[d]} ${pn(k, d)}` : '', `${NUMW[k]} ${pn(d === 10 ? 8 : d === 8 ? 10 : d === 6 ? 8 : d + 1, k)}`, fw(k === d - 1 ? k - 1 : k + 1, d), `${NUMW[k]} ${pn(d === 2 ? 3 : d - 1 === 7 ? 6 : d - 1 === 9 ? 8 : d - 1, k)}`];
+    T(L23, (R, l) => { const d = den(R, l), k = numOf(R, d), ans = fw(k, d), ws = [fw(d - k, d), FNAME[k] ? `${NUMW[d]} ${pn(k, d)}` : '', `${NUMW[k]} ${pn(d === 10 ? 8 : d === 8 ? 10 : d === 6 ? 8 : d + 1, k)}`, fw(k === d - 1 ? (k - 1 || k + 1) : k + 1, d), `${NUMW[k]} ${pn(d === 2 ? 3 : d - 1 === 7 ? 6 : d - 1 === 9 ? 8 : d - 1, k)}`];
       return { q:`How do you say ${fr(k, d)} in words?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle(ws.filter(w => !/undefined/.test(w)))),
         hint:'Read the top number first. The bottom number tells the name of the parts.', steps:[`The top number is ${k}: "${NUMW[k]}".`, `The bottom number is ${d}: the parts are ${FNAME[d][1]}.`, `So ${fr(k, d)} is "${ans}".`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), k = numOf(R, d), top = R.chance(.5);
       return { q:`In the fraction ${fr(k, d)}, what is the ${top ? 'numerator (top number)' : 'denominator (bottom number)'}?`, kind:'num', a:top ? k : d,
         hint:'The numerator is on top. The denominator is on the bottom.', steps:[top ? `The numerator is on top: ${k}. It counts the parts we are talking about.` : `The denominator is on the bottom: ${d}. It tells how many equal parts make the whole.`] }; }),
     T(L23, (R, l) => { const d = den(R, l, 3), k = numOf(R, d), top = R.chance(.5), ans = top ? `how many parts we are counting` : `how many equal parts make the whole`;
-      return { q:`In ${fr(k, d)}, what does the ${top ? k : d} tell you?`, kind:'choice', a:ans, choices:choices(ans, [top ? 'how many equal parts make the whole' : 'how many parts we are counting', 'how big the whole is', 'how many parts are left over', 'how many wholes there are']),
+      // the bottom number's meaning is the longest phrase, so for it a wrong meaning as long is offered half the time
+      const rest = R.shuffle(['how big the whole is', 'how many parts are left over', 'how many wholes there are'].concat(top ? [] : ['how many of the equal parts are shaded in']));
+      return { q:`In ${fr(k, d)}, what does the ${top ? k : d} tell you?`, kind:'choice', a:ans, choices:choices(ans, [top ? 'how many equal parts make the whole' : 'how many parts we are counting', ...rest]),
         hint:'Top number: the parts we count. Bottom number: the equal parts in one whole.', steps:[top ? `${k} is the numerator, the top number.` : `${d} is the denominator, the bottom number.`, `It tells ${ans}.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), k = numOf(R, d);
       return { q:`You want to shade ${fr(k, d)} of this ${R.pick(['bar', 'strip'])}. How many parts should you shade?`, kind:'num', a:k, model:fracM(d, 0, 'bar'),
         hint:'The top number tells how many parts to shade.', steps:[`The bar has ${d} equal parts, the same as the bottom number.`, `The top number is ${k}.`, `Shade ${k} ${pl(k, 'part')}.`] }; }),
-    T(ALL, (R, l) => { const d = den(R, l), k = numOf(R, d), [w, p] = R.pick(WHOLE), A = name(R), ans = fr(k, d), eat = ['pizza', 'pie', 'cake', 'sandwich', 'chocolate bar', 'brownie pan'].includes(w);
+    T(ALL, (R, l) => { const d = den(R, l), k = numOf(R, d), [w, p] = R.pick(WHOLE), A = name(R), ans = fr(k, d), eat = ['pizza', 'pie', 'cake', 'sandwich', 'chocolate bar', 'pan of brownies'].includes(w);
       const q = eat ? `A ${w} has ${d} equal ${p}. ${A} ate ${k} of them. What fraction of the ${w} did ${A} eat?`
         : w === 'garden' ? `A garden has ${d} equal beds. ${A} planted tomatoes in ${k} of them. What fraction of the garden has tomatoes?`
         : `A ${w} has ${d} equal ${p}. ${k} ${pl(k, 'is', 'are')} blue. What fraction of the ${w} is blue?`;
@@ -158,8 +164,8 @@
     T(L23, (R, l) => { const d = den(R, l), k = numOf(R, d), A = name(R), ans = fr(d - k, d), [w, p] = R.pick(WHOLE.slice(0, 5));
       return { q:`${A} cut a ${w} into ${d} equal ${p} and gave away ${k} of them. What fraction of the ${w} does ${A} still have?`, kind:'choice', a:ans,
         choices:choices(ans, R.shuffle([fr(k, d), fr(d - k, k), fr(d, d - k), fr(d - k + 1, d), fr(d - k - 1, d)]).concat(sameDen(d - k, d))),
-        hint:'Take away the parts given away. The whole still has the same number of parts.', steps:[`${d} − ${k} = ${d - k} ${p} are left.`, `The whole had ${d} ${p}.`, `So ${A} still has ${ans}.`] }; }),
-    T(L23, (R, l) => { const pr = []; DEN[l].forEach(d => range(1, d - 1).forEach(k => { if (DENS.includes(d - k) && d - k !== k) pr.push([d, k]); })); const [d, k] = R.pick(pr), A = name(R), ok = R.chance(.35), wrong = ok ? fr(k, d) : fr(k, d - k), ans = ok ? 'Yes' : 'No';
+        hint:'Take away the parts given away. The whole still has the same number of parts.', steps:[`${d} − ${k} = ${d - k} ${pl(d - k, p.replace(/s$/, ''), p)} ${pl(d - k, 'is', 'are')} left.`, `The whole had ${d} ${p}.`, `So ${A} still has ${ans}.`] }; }),
+    T(L23, (R, l) => { const pr = []; DEN[l].forEach(d => range(1, d - 1).forEach(k => { if (DENS.includes(d - k) && d - k !== k) pr.push([d, k]); })); const [d, k] = R.pick(pr), A = name(R), ok = R.chance(.5), wrong = ok ? fr(k, d) : fr(k, d - k), ans = ok ? 'Yes' : 'No';
       return { q:`${A} looks at this picture and says ${wrong} is shaded. Is ${A} right?`, kind:'choice', a:ans, choices:YN, model:fracM(d, k, shp(R)),
         hint:'Top number: the shaded parts. Bottom number: ALL the parts, shaded and white.', steps:[`There are ${d} parts in all, and ${k} ${pl(k, 'is', 'are')} shaded.`, ok ? `So the shaded fraction is ${fr(k, d)}.` : `${A} used the white parts (${d - k}) as the bottom number.`, ok ? `${A} is right.` : `The shaded fraction is ${fr(k, d)}, so ${A} is not right.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), ans = fr(d, d);
@@ -183,7 +189,7 @@
         hint:'Count the spaces between the tick marks, not the tick marks.', steps:['Count the jumps from 0 to 1.', `There are ${d} equal jumps.`, `So each jump is 1/${d}.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), k = l === 1 ? numOf(R, d) : R.int(2, l === 3 ? 2 * d - 1 : d), A = name(R), ans = fr(k, d), an = R.pick(['frog', 'bunny', 'grasshopper', 'kangaroo']);
       return { q:`${A}'s ${an} starts at 0 and hops ${k} ${pl(k, 'time')}. Each hop is 1/${d}. Where does it land?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle([fr(1, d), fr(k, d === 10 ? 8 : d + 2), fr(k + 1, d), fr(k - 1, d), fr(d, k)])), model:nl(k > d ? 2 : 1, d, []),
-        hint:`${k} hops of 1/${d} is ${k} ${FNAME[d][1]}.`, steps:[`Each hop is 1/${d}.`, `${k} hops: ${[...Array(Math.min(k, 6))].map((_, i) => fr(i + 1, d)).join(', ')}${k > 6 ? ', ...' : ''}.`, `It lands on ${ans}.`] }; }),
+        hint:`${k} ${pl(k, 'hop')} of 1/${d} is ${k} ${pn(d, k)}.`, steps:[`Each hop is 1/${d}.`, `${k} ${pl(k, 'hop')}: ${[...Array(Math.min(k, 6))].map((_, i) => fr(i + 1, d)).join(', ')}${k > 6 ? ', ...' : ''}.`, `It lands on ${ans}.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), k = R.int(1, l === 3 ? 2 * d : d);
       return { q:`How many jumps of 1/${d} does it take to get from 0 to ${fr(k, d)}?`, kind:'num', a:k, model:nl(k > d ? 2 : 1, d, [{ x:k / d, label:fr(k, d) }]),
         hint:`The top number counts the jumps of 1/${d}.`, steps:[`${fr(k, d)} means ${k} ${pn(d, k)}.`, `Each jump is one ${FNAME[d][0]}.`, `So it takes ${k} ${pl(k, 'jump')}.`] }; }),
@@ -191,8 +197,8 @@
       return { q:`Which letter is at ${fr(ks[j], d)}?`, kind:'choice', a:ans, choices:L, model:nl(1, d, ks.map((k, i) => ({ x:k / d, label:L[i] }))),
         hint:`Count ${ks[j]} ${pl(ks[j], 'jump')} from 0.`, steps:[`Each jump is 1/${d}.`, `${fr(ks[j], d)} is ${ks[j]} ${pl(ks[j], 'jump')} from 0.`, `That is point ${ans}.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), k = numOf(R, d), A = name(R), ans = fr(k, d);
-      return { q:`A race track is 1 mile long. It has markers that cut it into ${d} equal parts. ${A} runs from the start to the ${k === 1 ? 'first' : ['', '', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'][k]} marker. How far does ${A} run?`, kind:'choice', a:ans + ' mile',
-        choices:choices(ans, R.shuffle(lineDs(k, d)).concat(sameDen(k, d))).map(s => s + ' mile'), model:nl(1, d, [{ x:k / d, label:A }]),
+      return { q:`A race track is 1 mile long. It has markers that cut it into ${d} equal parts. ${A} runs from the start to the ${k === 1 ? 'first' : ['', '', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'][k]} marker. How far does ${A} run?`, kind:'choice', a:withU(ans, 'mile', 'miles'),
+        choices:choices(ans, R.shuffle(lineDs(k, d)).concat(sameDen(k, d))).map(s => withU(s, 'mile', 'miles')), model:nl(1, d, [{ x:k / d, label:A }]),
         hint:`Each part of the track is 1/${d} mile.`, steps:[`The mile is cut into ${d} equal parts, so each part is 1/${d} mile.`, `${A} runs ${k} ${pl(k, 'part')}.`, `${A} runs ${ans} mile.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), k = numOf(R, d), A = name(R), ans = fr(k, d), thing = R.pick([['ribbon', 'yard'], ['string', 'foot'], ['rope', 'yard'], ['paper strip', 'foot']]);
       return { q:`A ${thing[0]} is 1 ${thing[1]} long. It is cut into ${d} equal pieces. ${A} uses ${k} ${pl(k, 'piece')}. What fraction of the ${thing[1]} is that?`, kind:'choice', a:ans,
@@ -237,7 +243,7 @@
         hint:'Count all the counters for the bottom number. Count the shaded ones for the top number.', steps:[`There are ${n} counters in all.`, `${k} ${pl(k, 'is', 'are')} shaded.`, `So ${ans} are shaded.`] }; }),
     T(ALL, (R, l) => { const n = R.pick(l === 1 ? [2, 3, 4, 5, 6] : [3, 4, 5, 6, 8, 10]), k = numOf(R, n), ans = fr(n - k, n);
       return { q:'What fraction of the counters are NOT shaded?', kind:'choice', a:ans, choices:choices(ans, R.shuffle([fr(k, n), fr(n - k, k), fr(n, n - k), fr(n - k + 1, n), fr(n - k - 1, n)]).concat(sameDen(n - k, n))), model:setM(R, n, k),
-        hint:'Count the empty counters. Then count all the counters.', steps:[`There are ${n} counters in all.`, `${k} are shaded, so ${n - k} ${pl(n - k, 'is', 'are')} empty.`, `So ${ans} are not shaded.`] }; }),
+        hint:'Count the empty counters. Then count all the counters.', steps:[`There are ${n} counters in all.`, `${k} ${pl(k, 'is', 'are')} shaded, so ${n - k} ${pl(n - k, 'is', 'are')} empty.`, `So ${ans} are not shaded.`] }; }),
     T(ALL, (R, l) => { const sh = R.pick(['triangle', 'square', 'star', 'hexagon']), other = R.pick(['circle', 'triangle', 'square', 'star', 'hexagon'].filter(x => x !== sh)), n = R.int(3, l === 1 ? 5 : 8), k = numOf(R, n);
       if (!DENS.includes(n)) return SET_T[1](R, l);
       const ans = fr(k, n);
@@ -248,21 +254,22 @@
         hint:`Split ${n} into ${d} equal groups. 1/${d} is one group.`, steps:[`Split ${n} into ${d} equal groups.`, `${n} ÷ ${d} = ${q} in each group.`, `1/${d} of ${n} is ${q}.`] }; }),
     T(L23, (R, l) => { const d = R.pick(DENS.filter(x => x > 2)), k = numOf(R, d), q = R.int(2, l === 2 ? 4 : 6), n = d * q, [S] = R.pick(SETS), c = R.pick(COLORS);
       return { q:`There are ${n} ${S} in a bag. ${fr(k, d)} of them are ${c}. How many ${S} are ${c}?`, kind:'num', a:k * q,
-        hint:`First find 1/${d} of ${n}. Then take ${k} of those groups.`, steps:[`${n} ÷ ${d} = ${q}, so 1/${d} of ${n} is ${q}.`, `${k} groups of ${q}: ${k} × ${q} = ${k * q}.`, `So ${k * q} ${S} are ${c}.`] }; }),
-    T(ALL, (R, l) => { const n = R.pick(l === 1 ? [4, 6, 8] : [4, 5, 6, 8, 10]), k = numOf(R, n), [gw] = R.pick(GROUPS), ans = fr(k, n), act = R.pick(['wear glasses', 'have a dog', 'like soccer best', 'ride the bus', 'have a sister', 'brought lunch']);
-      return { q:`There are ${n} ${gw}. ${k} of them ${act}. What fraction of the ${gw.split(' ')[0]} ${act}?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle(fracDs(k, n)).concat(sameDen(k, n))),
-        hint:'All the people in the group make the bottom number.', steps:[`There are ${n} in the group: the bottom number.`, `${k} ${act}: the top number.`, `So the fraction is ${ans}.`] }; }),
+        hint:`First find 1/${d} of ${n}. Then take ${k} of those groups.`, steps:[`${n} ÷ ${d} = ${q}, so 1/${d} of ${n} is ${q}.`, `${k} ${pl(k, 'group')} of ${q}: ${k} × ${q} = ${k * q}.`, `So ${k * q} ${S} are ${c}.`] }; }),
+    T(ALL, (R, l) => { const n = R.pick(l === 1 ? [4, 6, 8] : [4, 5, 6, 8, 10]), k = numOf(R, n), [gw] = R.pick(GROUPS), ans = fr(k, n), [act, act1] = R.pick([['wear glasses', 'wears glasses'], ['have a dog', 'has a dog'], ['like soccer best', 'likes soccer best'], ['ride the bus', 'rides the bus'], ['have a sister', 'has a sister'], ['brought lunch', 'brought lunch']]);
+      return { q:`There are ${n} ${gw}. ${k} of them ${pl(k, act1, act)}. What fraction of the ${gw.split(' ')[0]} ${act}?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle(fracDs(k, n)).concat(sameDen(k, n))),
+        hint:'All the people in the group make the bottom number.', steps:[`There are ${n} in the group: the bottom number.`, `${k} ${pl(k, act1, act)}: the top number.`, `So the fraction is ${ans}.`] }; }),
     T(ALL, (R, l) => { const n = setN(R, l), k = numOf(R, n), [S, s1] = R.pick(SETS), A = name(R), ans = fr(n - k, n), bad = R.pick(['broken', 'lost', 'used up']);
       return { q:`${A} has ${n} ${S}. ${k} ${pl(k, s1, S)} ${pl(k, 'is', 'are')} ${bad}. What fraction of the ${S} are NOT ${bad}?`, kind:'choice', a:ans,
         choices:choices(ans, R.shuffle([fr(k, n), fr(n - k, k), fr(n, n - k), fr(n - k + 1, n), fr(n - k - 1, n)]).concat(sameDen(n - k, n))),
-        hint:`Find how many are left first: ${n} − ${k}.`, steps:[`${n} − ${k} = ${n - k} are not ${bad}.`, `There are ${n} in all.`, `So ${ans} are not ${bad}.`] }; }),
+        hint:`Find how many are left first: ${n} − ${k}.`, steps:[`${n} − ${k} = ${n - k} ${pl(n - k, 'is', 'are')} not ${bad}.`, `There are ${n} in all.`, `So ${ans} are not ${bad}.`] }; }),
     T(L23, (R, l) => { const d = R.pick([2, 3, 4, 5, 6]), q = R.int(2, l === 2 ? 4 : 5), n = d * q, [S] = R.pick(SETS), c = R.pick(COLORS), A = name(R);
       return { q:`1/${d} of ${A}'s ${S} are ${c}. ${A} has ${q} ${c} ${S}. How many ${S} does ${A} have in all?`, kind:'num', a:n,
         hint:`${q} is one of ${d} equal groups. How many in ${d} groups?`, steps:[`1/${d} means 1 of ${d} equal groups.`, `One group is ${q}.`, `${d} groups: ${d} × ${q} = ${n} ${S}.`] }; }),
-    T(ALL, (R, l) => { const n = setN(R, l), k = numOf(R, n), A = name(R), fl = R.pick([['tulips', 'daisies'], ['roses', 'lilies'], ['carrots', 'beans'], ['sunflowers', 'pansies']]), ans = fr(n - k, n);
-      return { q:`${A} planted ${n} plants in a garden. ${k} ${pl(k, 'is', 'are')} ${fl[0]} and the rest are ${fl[1]}. What fraction of the plants are ${fl[1]}?`, kind:'choice', a:ans,
+    T(ALL, (R, l) => { const n = setN(R, l), k = numOf(R, n), A = name(R), fl = R.pick([['tulips', 'daisies', 'tulip', 'daisy'], ['roses', 'lilies', 'rose', 'lily'], ['carrots', 'beans', 'carrot', 'bean'], ['sunflowers', 'pansies', 'sunflower', 'pansy']]), ans = fr(n - k, n);
+      const some = `${k} ${pl(k, 'is a ' + fl[2], 'are ' + fl[0])}`, rest = n - k === 1 ? `the other is a ${fl[3]}` : `the rest are ${fl[1]}`;
+      return { q:`${A} planted ${n} plants in a garden. ${some} and ${rest}. What fraction of the plants are ${fl[1]}?`, kind:'choice', a:ans,
         choices:choices(ans, R.shuffle([fr(k, n), fr(n - k, k), fr(k, n - k), fr(n - k + 1, n), fr(n - k - 1, n)]).concat(sameDen(n - k, n))),
-        hint:`How many are ${fl[1]}? ${n} − ${k}.`, steps:[`${n} − ${k} = ${n - k} ${pl(n - k, 'is', 'are')} ${fl[1]}.`, `There are ${n} plants in all.`, `So ${ans} are ${fl[1]}.`] }; }),
+        hint:`How many are ${fl[1]}? ${n} − ${k}.`, steps:[`${n} − ${k} = ${n - k} ${pl(n - k, fl[3], fl[1])}.`, `There are ${n} plants in all.`, `So ${ans} of the plants are ${fl[1]}.`] }; }),
     T(L23, (R, l) => { let r, b; do { r = R.int(2, 6); b = R.int(2, 6); } while (!DENS.includes(r + b)); const n = r + b, [S] = R.pick(SETS.slice(0, 5)), A = name(R), [c1, c2] = R.shuffle(COLORS.slice()).slice(0, 2), ans = fr(r, n);
       return { q:`${A} has ${r} ${c1} ${S} and ${b} ${c2} ${S}. What fraction of the ${S} are ${c1}?`, kind:'choice', a:ans,
         choices:choices(ans, R.shuffle([fr(r, b), fr(b, n), fr(b, r), fr(n, r), fr(r + 1, n)]).concat(sameDen(r, n))),
@@ -296,10 +303,12 @@
       const m = R.pick(DENS.filter(x => x !== d)), s = sym(a / d, m / m);
       return { q:`Which symbol makes this true?  ${fr(a, d)} ☐ ${fr(m, m)}`, kind:'choice', a:s, choices:SYM, hint:`${fr(m, m)} is one whole. Is ${fr(a, d)} a whole, or less?`,
         steps:[`${fr(m, m)} = 1 whole, because every part is there.`, a === d ? `${fr(a, d)} is also 1 whole.` : `${fr(a, d)} is only ${a} of the ${d} parts, less than a whole.`, `So ${fr(a, d)} ${s} ${fr(m, m)}.`] }; }),
-    T(ALL, (R, l) => { const d = R.pick(l === 1 ? [2, 4, 6, 8] : [2, 4, 6, 8, 10]), k = R.int(1, d - 1), v = k / d, ans = v > .5 ? 'more than 1/2' : v < .5 ? 'less than 1/2' : 'equal to 1/2';
+    // (no halves here: with d = 2 it can only ask whether 1/2 is equal to 1/2)
+    T(ALL, (R, l) => { const d = R.pick(l === 1 ? [4, 6, 8] : [4, 6, 8, 10]), k = R.int(1, d - 1), v = k / d, ans = v > .5 ? 'more than 1/2' : v < .5 ? 'less than 1/2' : 'equal to 1/2';
       return { q:`Is ${fr(k, d)} more than, less than, or equal to 1/2?`, kind:'choice', a:ans, choices:['more than 1/2', 'less than 1/2', 'equal to 1/2'], model:fracM(d, k, 'bar'),
         hint:`Half of ${d} parts is ${d / 2} ${pl(d / 2, 'part')}. Compare ${k} to that.`, steps:[`Half of the ${d} parts is ${d / 2}.`, `${k} is ${k > d / 2 ? 'more than' : k < d / 2 ? 'less than' : 'the same as'} ${d / 2}.`, `So ${fr(k, d)} is ${ans}.`] }; }),
-    T(L23, (R, l) => { const d = R.pick(DENS), n = R.int(1, 2 * d), ans = n > d ? 'greater than 1' : n < d ? 'less than 1' : 'equal to 1';
+    // each answer a third of the time: "equal to 1" came up 1 time in 10, and "greater than 1" (the longest) half the time
+    T(L23, (R, l) => { const d = R.pick(DENS), o = R.int(0, 2), n = o === 0 ? R.int(d + 1, 2 * d) : o === 1 ? R.int(1, d - 1) : d, ans = n > d ? 'greater than 1' : n < d ? 'less than 1' : 'equal to 1';
       return { q:`Is ${fr(n, d)} greater than, less than, or equal to 1?`, kind:'choice', a:ans, choices:['greater than 1', 'less than 1', 'equal to 1'],
         hint:`1 whole is ${fr(d, d)}. Compare the top number to ${d}.`, steps:[`1 = ${fr(d, d)}.`, `${n} is ${n > d ? 'more than' : n < d ? 'less than' : 'equal to'} ${d}.`, `So ${fr(n, d)} is ${ans}.`] }; }),
     T(L23, (R, l) => { const d = den(R, l, 4), ks = R.shuffle(range(1, d - 1)).slice(0, 3), up = R.chance(.5), srt = ks.slice().sort((a, b) => up ? a - b : b - a), ans = srt.map(k => fr(k, d)).join(', ');
@@ -316,8 +325,13 @@
     T(ALL, (R, l) => { const d = den(R, l, 3); let a = numOf(R, d), b = numOf(R, d); while (b === a) b = numOf(R, d); const [A, B] = names2(R), th = R.pick(['ribbon', 'rope', 'string']), long = R.chance(.5), ans = (a > b) === long ? A : B;
       return { q:`${A} has ${fr(a, d)} yard of ${th}. ${B} has ${fr(b, d)} yard of ${th}. Who has the ${long ? 'longer' : 'shorter'} piece?`, kind:'choice', a:ans, choices:[A, B],
         hint:'Both are cut into the same size parts. Compare the top numbers.', steps:[`Both are in ${FNAME[d][1]} of a yard.`, `${Math.max(a, b)} ${FNAME[d][1]} is more than ${Math.min(a, b)}.`, `So ${ans} has the ${long ? 'longer' : 'shorter'} piece.`] }; }),
-    T(ALL, (R, l) => { const [x, y] = twoDen(R, l, 1), a = l === 1 ? 1 : R.int(1, x - 1), b = l === 1 ? 1 : R.int(1, y - 1), s = sym(a / x, b / y);
-      if (s === '=') return CMP_T[0](R, l);
+    // At levels 2-3 neither the tops nor the bottoms need match, so the picture is the only way in: the two values must differ by
+    // at least 1/10 (16 units of the 160-unit squares; 3/8 and 4/10 differ by 4). Equal values are redrawn too.
+    T(ALL, (R, l) => { let x, y, a, b, t = 0;
+      const close = () => Math.abs(a * y - b * x) * 10 < x * y;
+      do { [x, y] = twoDen(R, l, 1); a = l === 1 ? 1 : R.int(1, x - 1); b = l === 1 ? 1 : R.int(1, y - 1); } while (l > 1 && close() && ++t < 40);
+      const s = sym(a / x, b / y);
+      if (s === '=' || (l > 1 && close())) return CMP_T[0](R, l);
       return { q:`These squares are the same size. The first shows ${fr(a, x)} and the second shows ${fr(b, y)}. Which symbol makes this true?  ${fr(a, x)} ☐ ${fr(b, y)}`, kind:'choice', a:s, choices:SYM,
         model:{ type:'shapes', items:[{ pts:rectPts(x, a, false, [20, 20, 180, 180]), noDots:true }, { pts:rectPts(y, b, false, [20, 20, 180, 180]), noDots:true }] },
         hint:'Look at the pictures. Which square has more shaded?', steps:[`${fr(a, x)}: ${a} of ${x} parts shaded.`, `${fr(b, y)}: ${b} of ${y} parts shaded.`, `The picture shows ${fr(a, x)} ${s} ${fr(b, y)}.`] }; }),
@@ -330,22 +344,27 @@
     T(ALL, (R, l) => { const n = R.int(1, l === 1 ? 1 : 3), [x, y] = twoDen(R, l, n), [A, B] = names2(R), far = R.chance(.6), ans = ((n / x > n / y) === far) ? A : B;
       return { q:`${A} ran ${fr(n, x)} of a mile on the track. ${B} ran ${fr(n, y)} of a mile. Who ran ${far ? 'farther' : 'a shorter way'}?`, kind:'choice', a:ans, choices:[A, B],
         hint:'Same top number. Fewer parts means each part is longer.', steps:[`Both ran ${n} ${pl(n, 'part')} of a mile.`, `${cap(FNAME[Math.min(x, y)][1])} are longer than ${FNAME[Math.max(x, y)][1]}.`, `So ${ans} ran ${far ? 'farther' : 'a shorter way'}.`] }; }),
-    T(L23, (R, l) => { const kind = R.int(0, 2); let a, b, c, d2, s;
+    T(L23, (R, l) => { const kind = R.int(0, 2); let a, b, c, d2;
       if (kind === 0){ const [x, y] = twoDen(R, l, 1); a = 1; b = x; c = 1; d2 = y; }
       else if (kind === 1){ const d = den(R, l, 3); a = numOf(R, d); c = numOf(R, d); while (c === a) c = numOf(R, d); b = d; d2 = d; }
       else { const [x, y] = twoDen(R, l, 1); a = x; b = x; c = y; d2 = y; }
-      const shown = R.pick(['>', '<']), truth = sym(a / b, c / d2), ans = shown === truth ? 'True' : 'False';
+      // two wholes are equal, so "=" is shown half the time there (only > and < were shown, and the answer was always False)
+      const truth = sym(a / b, c / d2), shown = truth === '=' && R.chance(.5) ? '=' : R.pick(['>', '<']), ans = shown === truth ? 'True' : 'False';
       return { q:`True or false?  ${fr(a, b)} ${shown} ${fr(c, d2)}`, kind:'choice', a:ans, choices:TF,
         hint:kind === 0 ? 'With 1 on top, a bigger bottom number means a smaller piece.' : kind === 1 ? 'Same bottom number: compare the top numbers.' : 'When the top and bottom are the same, it is 1 whole.',
         steps:[kind === 2 ? `${fr(a, b)} = 1 and ${fr(c, d2)} = 1.` : kind === 0 ? `${cap(FNAME[Math.min(b, d2)][1])} are bigger than ${FNAME[Math.max(b, d2)][1]}.` : `${Math.max(a, c)} ${FNAME[b][1]} is more than ${Math.min(a, c)}.`, `Really, ${fr(a, b)} ${truth} ${fr(c, d2)}.`, `So it is ${ans.toLowerCase()}.`] }; }),
-    T(ALL, (R, l) => { const d = den(R, l, 4), k = numOf(R, d), s = R.pick(SYM.slice(0, 2)), A = name(R); const opts = range(1, d - 1).filter(x => sym(x, k) === s); if (!opts.length) return CMP_T[0](R, l);
-      const pick = R.pick(opts), ans = fr(pick, d), wrong = range(1, d).filter(x => sym(x, k) !== s).map(x => fr(x, d));
+    // (with only 1 wrong choice it is the fraction itself, as in "1/6 < ☐" with 3/6 and 1/6: then ask another way)
+    T(ALL, (R, l) => { const d = den(R, l, 4), k = numOf(R, d), s = R.pick(SYM.slice(0, 2)), opts = range(1, d - 1).filter(x => sym(x, k) === s), wrong = range(1, d).filter(x => sym(x, k) !== s).map(x => fr(x, d));
+      if (!opts.length || wrong.length < 2) return CMP_T[0](R, l);
+      const pick = R.pick(opts), ans = fr(pick, d);
       return { q:`Which fraction makes this true?  ${fr(k, d)} ${s === '>' ? '<' : '>'} ☐`, kind:'choice', a:ans, choices:choices(ans, R.shuffle(wrong), 5, false),
         hint:`The bottom numbers match. You need a top number ${s === '>' ? 'bigger' : 'smaller'} than ${k}.`, steps:[`Same size pieces, so compare top numbers.`, `${fr(k, d)} ${s === '>' ? '<' : '>'} ${ans} because ${k} ${s === '>' ? '<' : '>'} ${pick}.`, `So ${ans} works.`] }; }),
-    T(L23, (R, l) => { const [A, B, C] = names3(R), d = R.pick([3, 4, 5, 6, 8]), ks = R.shuffle(range(1, d - 1)).slice(0, Math.min(3, d - 1)); if (ks.length < 3) return CMP_T[7](R, l);
-      const best = ks.indexOf(Math.max(...ks)), ns = [A, B, C], what = R.pick([['garden', 'planted', 'most of the garden'], ['ribbon', 'used', 'the most ribbon'], ['cake', 'ate', 'the most cake']]);
-      return { q:`${A} ${what[1]} ${fr(ks[0], d)} of the ${what[0]}, ${B} ${what[1]} ${fr(ks[1], d)}, and ${C} ${what[1]} ${fr(ks[2], d)}. Who ${what[1]} ${what[2]}?`, kind:'choice', a:ns[best], choices:ns,
-        hint:'The bottom numbers match. Find the biggest top number.', steps:[`All are ${FNAME[d][1]}.`, `The biggest top number is ${ks[best]}.`, `So ${ns[best]} ${what[1]} ${what[2]}.`] }; })
+    // Each person has a whole of their own, all the same size: three parts of ONE whole would add up to more than the whole.
+    T(L23, (R, l) => { const [A, B, C] = names3(R), d = R.pick([4, 5, 6, 8]), ks = R.shuffle(range(1, d - 1)).slice(0, 3);
+      const best = ks.indexOf(Math.max(...ks)), ns = [A, B, C];
+      const [things, thing, size, verb, stuff] = R.pick([['cakes', 'cake', 'size', 'ate', 'cake'], ['ribbons', 'ribbon', 'length', 'used', 'ribbon'], ['glasses of juice', 'glass', 'size', 'drank', 'juice']]);
+      return { q:`Three ${things} are the same ${size}. ${A} ${verb} ${fr(ks[0], d)} of the first ${thing}, ${B} ${verb} ${fr(ks[1], d)} of the second, and ${C} ${verb} ${fr(ks[2], d)} of the third. Who ${verb} the most ${stuff}?`, kind:'choice', a:ns[best], choices:ns,
+        hint:'The wholes are the same size and the bottom numbers match. Find the biggest top number.', steps:[`All three ${things} are the same ${size}, and all the parts are ${FNAME[d][1]}.`, `The biggest top number is ${ks[best]}.`, `So ${ns[best]} ${verb} the most ${stuff}.`] }; })
   ];
   M['g3.fraccmp'] = { name:'Compare fractions', unit:'g3u6', gen(R, lvl){ return run(CMP_T, R, lvl); } };
 
@@ -358,7 +377,7 @@
       return { q:`How many ${R.chance(.5) ? FNAME[d][1] : `1/${d}s`} make ${fr(k, d)}?`, kind:'num', a:k, model:fracM(d, k, 'bar'),
         hint:`${fr(k, d)} means ${k} parts that are each 1/${d}.`, steps:[`${fr(k, d)} = ${units(Math.min(k, 6), d)}${k > 6 ? ' + ...' : ''}.`, `That is ${k} unit fractions of 1/${d}.`, `So ${k} ${FNAME[d][1]} make ${fr(k, d)}.`] }; }),
     T(ALL, (R, l) => { const d = R.pick(l === 1 ? [3, 4, 5] : [3, 4, 5, 6, 8]), k = R.int(2, Math.min(d - 1, 5)), ans = units(k, d);
-      const ds = [units(k - 1, d), units(k + 1 <= 6 ? k + 1 : k - 2, d), [...Array(k)].map(() => fr(1, k === d ? d + 1 : k)).join(' + ').replace(/\/7/g, '/8').replace(/\/9/g, '/10'), `${fr(k, d)} + ${fr(1, d)}`, `${fr(1, d)} + ${fr(k, d)}`];
+      const ds = [units(k - 1, d), units(k + 1, d), units(k, k), `${fr(k, d)} + ${fr(1, d)}`, `${fr(1, d)} + ${fr(k, d)}`];
       return { q:`Which shows ${fr(k, d)} as a sum of unit fractions?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle(ds), 4), model:fracM(d, k, 'bar'),
         hint:`A unit fraction has 1 on top. You need ${k} of them.`, steps:[`${fr(k, d)} is ${k} parts, each 1/${d}.`, `So write 1/${d} ${k} times.`, `${fr(k, d)} = ${ans}.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l, 3), k = R.int(2, d - 1), [a, b] = split2(R, k);
@@ -369,7 +388,7 @@
       return { q:`Which sum is equal to ${fr(k, d)}?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle(ds)),
         hint:'Add the top numbers. The bottom number stays the same.', steps:[`For each sum, add the top numbers.`, `${a} + ${b} = ${k}.`, `So ${ans} = ${fr(k, d)}.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l, 3), k = R.int(2, d - (l === 1 ? 1 : 0)), [a, b] = split2(R, k), ans = fr(k, d);
-      return { q:`${fr(a, d)} + ${fr(b, d)} = ?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle([fr(k, d + d), fr(k, d === 5 ? 10 : d * 2 > 10 ? d : d * 2).replace(`${k}/${d}`, fr(k + 1, d)), fr(k + 1, d), fr(k - 1, d), fr(a * b, d)]).concat(sameDen(k, d, d))),
+      return { q:`${fr(a, d)} + ${fr(b, d)} = ?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle([fr(k, d + d), fr(k + 1, d), fr(k - 1, d), fr(a * b, d)]).concat(sameDen(k, d, d))),
         hint:'Add the top numbers. The pieces stay the same size, so the bottom number does not change.', steps:[`${a} ${pn(d, a)} + ${b} ${pn(d, b)} = ${k} ${pn(d, k)}.`, `The bottom number stays ${d}.`, `So the sum is ${ans}${k === d ? ', which is 1 whole' : ''}.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l), a = R.int(1, d - 1);
       return { q:`1 = ${fr(a, d)} + ☐/${d}. What number goes in the box?`, kind:'num', a:d - a, model:fracM(d, a, R.pick(['bar', 'circle'])),
@@ -379,23 +398,24 @@
         choices:choices(ans, R.shuffle([fr(k, d * 2 > 10 ? d : d * 2), fr(k + 1, d), fr(Math.max(a, b), d), fr(d - k, d), fr(k - 1, d)]).concat(sameDen(k, d, d))), model:fracM(d, k, 'circle'),
         hint:'Add the slices. The slices are all the same size.', steps:[`${a} ${pl(a, 'slice')} + ${b} ${pl(b, 'slice')} = ${k} slices.`, `Each slice is 1/${d}.`, `They ate ${ans}${k === d ? ', the whole pizza' : ''}.`] }; }),
     T(L23, (R, l) => { const d = den(R, l, 3), k = R.int(2, d), u = R.int(1, k - 1), A = name(R), ans = fr(k - u, d), th = R.pick(['ribbon', 'rope', 'yarn']);
-      return { q:`${A} has ${fr(k, d)} yard of ${th}. ${A} uses ${fr(u, d)} yard to wrap a gift. How much ${th} is left?`, kind:'choice', a:ans + ' yard',
-        choices:choices(ans, R.shuffle([fr(k + u, d), fr(k - u + 1, d), fr(u, d), fr(k - u - 1, d)]).concat(sameDen(k - u, d, d))).map(s => s + ' yard'),
+      return { q:`${A} has ${fr(k, d)} yard of ${th}. ${A} uses ${fr(u, d)} yard to wrap a gift. How much ${th} is left?`, kind:'choice', a:withU(ans, 'yard', 'yards'),
+        choices:choices(ans, R.shuffle([fr(k + u, d), fr(k - u + 1, d), fr(u, d), fr(k - u - 1, d)]).concat(sameDen(k - u, d, d))).map(s => withU(s, 'yard', 'yards')),
         hint:`Break ${fr(k, d)} into ${fr(u, d)} and the part that is left.`, steps:[`${fr(k, d)} = ${fr(u, d)} + ?`, `${k} − ${u} = ${k - u}.`, `So ${ans} yard is left.`] }; }),
     T(ALL, (R, l) => { const d = R.pick([5, 6, 8, 10]), k = R.int(2, d), [a, b] = split2(R, k), A = name(R), v = R.pick([['carrots', 'beans'], ['corn', 'peas'], ['flowers', 'lettuce']]), ans = fr(k, d);
       return { q:`${A}'s garden has ${d} equal rows. ${A} plants ${v[0]} in ${fr(a, d)} of the garden and ${v[1]} in ${fr(b, d)}. What fraction of the garden is planted?`, kind:'choice', a:ans,
         choices:choices(ans, R.shuffle([fr(k, d * 2 > 10 ? d - 1 : d * 2), fr(k + 1, d), fr(d - k, d), fr(k - 1, d)]).concat(sameDen(k, d, d))), model:rectM(d, k, true),
-        hint:'Put the two parts together. Add the top numbers.', steps:[`${a} rows + ${b} rows = ${k} rows.`, `The garden has ${d} rows.`, `So ${ans} of the garden is planted.`] }; }),
+        hint:'Put the two parts together. Add the top numbers.', steps:[`${a} ${pl(a, 'row')} + ${b} ${pl(b, 'row')} = ${k} rows.`, `The garden has ${d} rows.`, `So ${ans} of the garden is planted.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l, 3), k = R.int(2, d), a = R.int(1, k - 1);
       return { q:`The shaded part shows ${fr(k, d)}. If you split it into ${fr(a, d)} and another part, what is the top number of the other part?`, kind:'num', a:k - a, model:rectM(d, k, false),
         hint:`${fr(k, d)} − ${fr(a, d)}: take ${a} of the ${k} shaded parts away.`, steps:[`There are ${k} shaded parts.`, `${k} − ${a} = ${k - a}.`, `So ${fr(k, d)} = ${fr(a, d)} + ${fr(k - a, d)}.`] }; }),
-    T(L23, (R, l) => { const d = R.pick([4, 5, 6, 8, 10]), k = R.int(3, d), [a, b] = split2(R, k), [c, e] = split2(R, k), wrong = R.chance(.5) ? `${fr(a, d)} + ${fr(b + 1, d)}` : `${fr(a + 1, d)} + ${fr(b + 1, d)}`;
+    T(L23, (R, l) => { const d = R.pick([4, 5, 6, 8, 10]), k = R.int(3, d), [a, b] = split2(R, k), [c, e] = split2(R, k), w = R.chance(.5) ? [a, b + 1] : [a + 1, b + 1], wrong = `${fr(w[0], d)} + ${fr(w[1], d)}`;
       const goods = R.shuffle([`${fr(a, d)} + ${fr(b, d)}`, `${fr(c, d)} + ${fr(e, d)}`, units(k, d).split(' + ').length <= 5 ? units(k, d) : `${fr(1, d)} + ${fr(k - 1, d)}`, `${fr(k - 1, d)} + ${fr(1, d)}`]);
       return { q:`Which is NOT a way to make ${fr(k, d)}?`, kind:'choice', a:wrong, choices:[wrong].concat([...new Set(goods)].filter(s => s !== wrong).slice(0, 3)),
-        hint:'Add the top numbers in each one. Which one does not add up to ' + k + '?', steps:[`Each correct way has top numbers that add to ${k}.`, `${wrong}: the top numbers add to ${val(wrong) * d}, not ${k}.`, `So ${wrong} does not make ${fr(k, d)}.`] }; }),
-    T(L23, (R, l) => { const d = R.pick([2, 3, 4, 5]), a = R.int(1, d - 1), b = R.int(1, d - a), A = name(R), wrongD = 2 * d, ans = 'False';
-      return { q:`${A} says ${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, wrongD)}. True or false?`, kind:'choice', a:ans, choices:TF,
-        hint:'When you add fractions with the same bottom number, does the size of the pieces change?', steps:[`The pieces are ${FNAME[d][1]} and stay ${FNAME[d][1]}.`, `Add only the top numbers: ${a} + ${b} = ${a + b}.`, `${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, d)}, so it is false.`] }; }),
+        hint:'Add the top numbers in each one. Which one does not add up to ' + k + '?', steps:[`Each correct way has top numbers that add to ${k}.`, `${wrong}: the top numbers add to ${w[0] + w[1]}, not ${k}.`, `So ${wrong} does not make ${fr(k, d)}.`] }; }),
+    // (half the time the sum is right, or "False" is always the answer)
+    T(L23, (R, l) => { const d = R.pick([2, 3, 4, 5]), a = R.int(1, d - 1), b = R.int(1, d - a), A = name(R), ok = R.chance(.5), ans = ok ? 'True' : 'False';
+      return { q:`${A} says ${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, ok ? d : 2 * d)}. True or false?`, kind:'choice', a:ans, choices:TF,
+        hint:'When you add fractions with the same bottom number, does the size of the pieces change?', steps:[`The pieces are ${FNAME[d][1]} and stay ${FNAME[d][1]}.`, `Add only the top numbers: ${a} + ${b} = ${a + b}.`, `${fr(a, d)} + ${fr(b, d)} = ${fr(a + b, d)}, so it is ${ans.toLowerCase()}.`] }; }),
     T(ALL, (R, l) => { const d = den(R, l, 4), s = R.int(1, d - 3), seq = [s, s + 1, s + 2, s + 3], hole = R.int(1, 3), ans = fr(seq[hole], d);
       return { q:`Count by ${FNAME[d][1]}: ${seq.map((x, i) => i === hole ? '☐' : fr(x, d)).join(', ')}. What goes in the box?`, kind:'choice', a:ans,
         choices:choices(ans, R.shuffle([fr(seq[hole] + 1, d), fr(seq[hole] - 1, d), fr(1, seq[hole] <= 10 && DENS.includes(seq[hole]) ? seq[hole] : d), fr(seq[hole], d === 10 ? 8 : d + 2)]).concat(sameDen(seq[hole], d, d))),
@@ -403,10 +423,10 @@
     T(L23, (R, l) => { const d = R.pick([4, 5, 6, 8, 10]), a = R.int(1, 3), b = R.int(1, d - a), k = a + b, ans = fr(k, d);
       return { q:`On the number line, start at 0. Jump ${fr(a, d)}, then jump ${fr(b, d)} more. Where do you land?`, kind:'choice', a:ans,
         choices:choices(ans, R.shuffle([fr(k + 1, d), fr(k - 1, d), fr(b, d), fr(k, d * 2 > 10 ? d - 1 : d * 2)]).concat(sameDen(k, d, d))), model:nl(1, d, [{ x:a / d, label:fr(a, d) }]),
-        hint:`${a} ${pl(a, 'jump')} of 1/${d}, then ${b} more.`, steps:[`First you land on ${fr(a, d)}.`, `${b} more jumps: ${a} + ${b} = ${k}.`, `You land on ${ans}.`] }; }),
+        hint:`${a} ${pl(a, 'jump')} of 1/${d}, then ${b} more.`, steps:[`First you land on ${fr(a, d)}.`, `${b} more ${pl(b, 'jump')}: ${a} + ${b} = ${k}.`, `You land on ${ans}.`] }; }),
     T(L23, (R, l) => { const d = R.pick([5, 6, 8, 10]), xs = [R.int(1, 3), R.int(1, 3), R.int(1, 3)]; const k = sum(xs); if (k > d) return DEC_T[4](R, l);
       const ans = fr(k, d);
-      return { q:`${xs.map(x => fr(x, d)).join(' + ')} = ?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle([fr(k, d * 3 > 10 ? d : d * 3), fr(k + 1, d), fr(k - 1, d), fr(xs[0] * xs[1] * xs[2], d)]).concat(sameDen(k, d, d))),
+      return { q:`${xs.map(x => fr(x, d)).join(' + ')} = ?`, kind:'choice', a:ans, choices:choices(ans, R.shuffle([fr(k + 1, d), fr(k - 1, d), fr(xs[0] * xs[1] * xs[2], d)]).concat(sameDen(k, d, d))),
         hint:'Add all the top numbers. Keep the bottom number.', steps:[`${xs.join(' + ')} = ${k}.`, `The bottom number stays ${d}.`, `So the answer is ${ans}.`] }; }),
     T(ALL, (R, l) => { const d = R.pick([2, 3, 4, 6, 8]), k = d, A = name(R), [w, p] = R.pick(WHOLE.slice(0, 5));
       return { q:`${A} cut a ${w} into ${FNAME[d][1]}. How many 1/${d} ${pl(2, p.replace(/s$/, ''))} make the whole ${w}?`, kind:'num', a:k, model:fracM(d, d, ['pizza', 'pie', 'cake'].includes(w) ? 'circle' : 'bar'),
@@ -453,14 +473,16 @@
         choices:choices(ans, R.shuffle(mixDs(n, d, W, r))), model:wholesM(d, n, W + 1),
         hint:`Every ${d} ${p} is one whole ${w}.`, steps:[`${d} ${p} = 1 ${w}.`, `${n} ${p} = ${W} whole ${pl(W, w, ws)} and ${r} more ${pl(r, p.replace(/s$/, ''), p)}.`, `That is ${ans} ${ws}.`] }; }),
     T(ALL, (R, l) => { const d = R.pick([2, 3, 4]), [n, , W, r] = imp(R, l, d), A = name(R), ans = mx(n, d), th = R.pick(['ribbon', 'string', 'rope']);
-      return { q:`${A} has ${n} pieces of ${th}. Each piece is 1/${d} yard long. Laid end to end, how long are they?`, kind:'choice', a:ans + ' yards',
-        choices:choices(ans, R.shuffle(mixDs(n, d, W, r))).map(s => s + ' yards'), model:nl(W + 1, d, [{ x:n / d, label:'end' }]),
-        hint:`${d} pieces of 1/${d} yard make 1 yard.`, steps:[`${n} pieces of 1/${d} yard = ${fr(n, d)} yard.`, `${d} pieces make 1 yard, so ${n} pieces make ${W} ${pl(W, 'yard')} and ${r} more ${pl(r, 'piece')}.`, `That is ${ans} yards.`] }; }),
+      return { q:`${A} has ${n} pieces of ${th}. Each piece is 1/${d} yard long. Laid end to end, how long are they?`, kind:'choice', a:withU(ans, 'yard', 'yards'),
+        choices:choices(ans, R.shuffle(mixDs(n, d, W, r))).map(s => withU(s, 'yard', 'yards')), model:nl(W + 1, d, [{ x:n / d, label:'end' }]),
+        hint:`${d} pieces of 1/${d} yard make 1 yard.`, steps:[`${n} pieces of 1/${d} yard = ${fr(n, d)} yards.`, `${d} pieces make 1 yard, so ${n} pieces make ${W} ${pl(W, 'yard')} and ${r} more ${pl(r, 'piece')}.`, `That is ${ans} yards.`] }; }),
     T(L23, (R, l) => { const d = R.pick([2, 3, 4, 5]), [n, , W, r] = imp(R, l, d), A = name(R), ans = fr(n, d);
-      return { q:`One lap around the track is 1/${d} mile. ${A} runs ${n} laps. How many miles is that, as a fraction?`, kind:'choice', a:ans + ' miles',
-        choices:choices(ans, R.shuffle(impDs(n, d, W, r))).map(s => s + ' miles'), hint:`${n} laps of 1/${d} mile is ${n} ${FNAME[d][1]}.`,
+      return { q:`One lap around the track is 1/${d} mile. ${A} runs ${n} laps. How many miles is that, as a fraction?`, kind:'choice', a:withU(ans, 'mile', 'miles'),
+        choices:choices(ans, R.shuffle(impDs(n, d, W, r))).map(s => withU(s, 'mile', 'miles')), hint:`${n} laps of 1/${d} mile is ${n} ${FNAME[d][1]}.`,
         steps:[`Each lap is 1/${d} mile.`, `${n} laps = ${n} ${FNAME[d][1]} = ${ans} miles.`, `That is the same as ${mx(n, d)} miles.`] }; }),
-    T(L23, (R, l) => { const [n, d, W, r] = imp(R, l), cmpW = R.int(1, W + 1), s = sym(n / d, cmpW);
+    // >, < and = each a third of the time: against a random whole number up to W + 1 the fraction was greater most of the
+    // time, and never equal
+    T(L23, (R, l) => { const [n0, d, W] = imp(R, l), eq = R.chance(1 / 3), n = eq ? W * d : n0, cmpW = eq ? W : R.pick([W, W + 1]), s = sym(n / d, cmpW);
       return { q:`Which symbol makes this true?  ${fr(n, d)} ☐ ${cmpW}`, kind:'choice', a:s, choices:SYM,
         hint:`Change ${cmpW} into ${FNAME[d][1]}: ${cmpW} = ${fr(cmpW * d, d)}.`, steps:[`${cmpW} = ${fr(cmpW * d, d)}.`, `Compare ${n} and ${cmpW * d}.`, `So ${fr(n, d)} ${s} ${cmpW}.`] }; }),
     T(ALL, (R, l) => { const d = R.pick(DEN[l]), W = R.int(1, l === 1 ? 2 : 3), ans = fr(W * d, d);
