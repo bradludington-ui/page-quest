@@ -8005,7 +8005,7 @@ function mathPlan(p, kind){
 // ---- What is coming up at school, from the teachers' weekly newsletters ----
 // Refresh this from each week's newsletters: dates, what the class is learning, and what to practise for each test.
 const SCHOOL = {
-  3: {from:'Mrs. Malone and Ms. Merani, week of Dec 14',
+  3: {from:'Mrs. Malone and Ms. Merani, week of Dec 14 (winter break until Jan 4)',
       teachers:{malone:{name:'Mrs. Malone', lib:4}, merani:{name:'Ms. Merani', lib:3}},
       learn:[['🔢', 'Math', 'Finishing Unit 5 Fractions, part 1 (test Thursday): halves to tenths, comparing, breaking fractions apart, fractions bigger than 1 and mixed numbers'], ['📚', 'Reading', 'Finishing Unit 3: Government for the People (why do people take part in government?)'],
              ['✏️', 'Word study', 'Review: past-tense verbs, regular (walked) and irregular (ran, took), and pronouns that match their noun'], ['🌍', 'Social studies', 'World geography: the 7 continents, 5 oceans and how land shapes daily life']],
@@ -8016,7 +8016,7 @@ const SCHOOL = {
               {d:'2026-11-23', ic:'🎉', t:'No homework this week!', about:'Keep reading 20 minutes a day.'},
               {d:'2026-11-23', ic:'💛', t:'Spirit Day: wear clothes with kind words'},
               {d:'2026-11-24', ic:'🧱', t:'Field trip: LEGO Discovery Center', about:'Bus leaves at 9:30, back at 1:30. Eat a good breakfast, bring lunch if you did not order one, wear comfy shoes. It is also Pajama Day (optional, just be field-trip ready). No money needed.'},
-              {d:'2026-11-25', ic:'🦃', t:'Thanksgiving break, no school (Nov 25–27)'},
+              {d:'2026-11-25', to:'2026-11-27', ic:'🦃', t:'Thanksgiving break, no school (Nov 25–27)'},
               {d:'2026-11-30', ic:'📚', t:'Book Fair all week (Nov 30–Dec 4)', about:'Glow Spirit Week: Mon yellow and sunglasses, Tue tie-dye, Wed green (3rd grade color), Thu neon, Fri pajamas.'},
               {d:'2026-12-04', when:'Later this week', ic:'✏️', t:'Spelling test: er, ir and ur words', spell:'erirur', prep:'Practise the spelling words'},
               {d:'2026-12-11', when:'Later this week', ic:'✏️', t:'Spelling test: closed-syllable words', spell:'closed', prep:'Practise the spelling words'},
@@ -8029,10 +8029,10 @@ const SCHOOL = {
               {d:'2026-12-09', ic:'📖', t:'i-Ready Reading test', info:true, prep:'Practise with Info Lab'},
               {d:'2026-12-14', ic:'🧣', t:'Spirit Week: Cozy Up to Winter Break (Dec 14–18)', about:'Mon Island Vibes (vacation look), Tue Winter Sweater Day, Wed Halley Ski Lodge (winter gear), Thu Flannel Day, Fri Sparkle and Shine (festive accessories).'},
               {d:'2026-12-18', ic:'🎉', t:'Winter class party', about:'Just come ready for fun. A peanut-free snack or drink to share is welcome, not required.'},
-              {d:'2026-12-21', ic:'❄️', t:'Winter break, no school (Dec 21–Jan 3)', about:'Back to school Monday, January 4.'},
+              {d:'2026-12-21', to:'2027-01-03', ic:'❄️', t:'Winter break, no school (Dec 21–Jan 3)', about:'Back to school Monday, January 4.'},
               {d:'2027-01-04', ic:'📝', t:'Homework due: December Spiral #3–4 and reading log', math:'hw', prep:'Practise like the homework'},
               {d:'2027-01-28', ic:'🔬', t:'Family STEAM Night, 6–8 PM'}]},
-  5: {from:'Ms. Shahab, 5th grade, week of Dec 14',
+  5: {from:'Ms. Shahab, 5th grade, week of Dec 14 (winter break until Jan 4)',
       learn:[['🔢', 'Math', 'Unit 6: fraction computation and estimation: multiplying and dividing fractions, word problems with fractions and mixed numbers'], ['📚', 'Reading', 'Unit 3: The U.S. Constitution Then and Now (the three branches of government)'],
              ['🩺', 'Health', 'Family Life Education lessons this week'], ['🎉', 'Homework', 'No homework this week!']],
       events:[{d:'2026-11-19', ic:'📸', t:'Picture make-up day'},
@@ -8040,7 +8040,7 @@ const SCHOOL = {
               {d:'2026-11-24', ic:'🔢', t:'Math quiz: Unit 5 (integers, exponents, square roots)', math:['g5.sqword', 'g5.squares', 'g5.intops', 'g5.orderops', 'g5.exponents', 'g5.sqword'], prep:'Practise for the math quiz'},
               {d:'2026-11-23', ic:'💛', t:'Spirit Day: wear clothes with kind words'},
               {d:'2026-11-24', ic:'😴', t:'Spirit Day: Pajama Day'},
-              {d:'2026-11-25', ic:'🦃', t:'Thanksgiving break, no school (Nov 25–27)'},
+              {d:'2026-11-25', to:'2026-11-27', ic:'🦃', t:'Thanksgiving break, no school (Nov 25–27)'},
               {d:'2026-11-30', ic:'📚', t:'Book Fair all week (Nov 30–Dec 4)', about:'Glow Spirit Week: Mon yellow and sunglasses, Tue tie-dye, Wed purple (5th grade color), Thu neon, Fri pajamas.'},
               {d:'2026-12-01', ic:'🎯', t:'Winter MAP test', math:'review', prep:'Mixed review for MAP'},
               {d:'2026-12-02', ic:'🕐', t:'Early release: school ends at 1:05'},
@@ -8054,7 +8054,7 @@ const SCHOOL = {
               {d:'2026-12-09', ic:'📖', t:'i-Ready Reading test', info:true, prep:'Practise with Info Lab'},
               {d:'2026-12-11', ic:'🧪', t:'Science test: Landforms', about:'Earth\'s layers and moving plates, weathering, erosion and deposition, the rock cycle and fossils.', info:['i5-15', 'i5-16'], prep:'Read the landforms articles'},
               {d:'2026-12-14', ic:'🧣', t:'Spirit Week: Cozy Up to Winter Break (Dec 14–18)', about:'Mon Island Vibes (vacation look), Tue Winter Sweater Day, Wed Halley Ski Lodge (winter gear), Thu Flannel Day, Fri Sparkle and Shine (festive accessories).'},
-              {d:'2026-12-21', ic:'❄️', t:'Winter break, no school (Dec 21–Jan 3)', about:'Back to school Monday, January 4.'},
+              {d:'2026-12-21', to:'2027-01-03', ic:'❄️', t:'Winter break, no school (Dec 21–Jan 3)', about:'Back to school Monday, January 4.'},
               {d:'2027-01-28', ic:'🔬', t:'Family STEAM Night, 6–8 PM'}]}};
 function schoolOf(p){ return SCHOOL[mathBand(p)]; }
 // Which 3rd-grade class each child is in, keyed by a short code made from the first name so no names sit in this public file.
@@ -8064,13 +8064,17 @@ const CLASS_OF = {n1zjw5:'malone', yjbhk1:'merani'};
 function kidKey(p){ let x = 5381; for (const c of String(p.name || '').trim().toLowerCase()) x = ((x * 33) ^ c.charCodeAt(0)) >>> 0; return x.toString(36); }
 function teacherOf(p){ if (!p.teacher && CLASS_OF[kidKey(p)] && mathBand(p) === 3){ p.teacher = CLASS_OF[kidKey(p)]; save(); } return p.teacher; }
 function daysTo(d){ return Math.round((new Date(d + 'T12:00') - new Date(today() + 'T12:00')) / 86400000); }
-function whenTxt(d, e){ if (e && e.when && daysTo(d) > 0) return e.when; const n = daysTo(d); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}) + ` · in ${n} days`; }
+function whenTxt(d, e){ if (e && e.when && daysTo(d) > 0) return e.when;
+  // a break that has already started reads as happening now, until its last day
+  if (e && e.to && daysTo(d) < 0 && daysTo(e.to) >= 0) return 'Now'; const n = daysTo(d); return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}) + ` · in ${n} days`; }
 function schoolUpcoming(p, days){ const S2 = schoolOf(p); if (!S2) return [];
   const ev = S2.events.slice(), T = S2.teachers && S2.teachers[teacherOf(p)];
   // library day repeats every week, and each class has its own
   if (T && T.lib != null){ const d = new Date(today() + 'T12:00'); d.setDate(d.getDate() + ((T.lib - d.getDay() + 7) % 7)); const ds = d.toISOString().slice(0, 10);
-    if (!ev.some(e => e.d === ds && /no school/i.test(e.t))) ev.push({d:ds, ic:'📚', t:'Library day: bring your library book back'}); }
-  return ev.filter(e => { const n = daysTo(e.d); return n >= 0 && n <= (days || 21); }).sort((a, b) => a.d.localeCompare(b.d)); }
+    // no library day on any day of a break, not only its first day
+    if (!ev.some(e => /no school/i.test(e.t) && e.d <= ds && ds <= (e.to || e.d))) ev.push({d:ds, ic:'📚', t:'Library day: bring your library book back'}); }
+  // an event that spans days (a break) stays listed until its last day
+  return ev.filter(e => { const n = daysTo(e.d); return (n >= 0 || (e.to && daysTo(e.to) >= 0)) && n <= (days || 21); }).sort((a, b) => a.d.localeCompare(b.d)); }
 // a practice run aimed at one test: the test's skills, weakest first, eight problems
 function schoolPrep(p, e){
   if (e.spell){ go({name:'spell', list: e.spell === true ? 'aror' : e.spell}); return; }
