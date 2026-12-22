@@ -9,7 +9,7 @@
   const eBack = t => { t = clamp(t, 0, 1); const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
   const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const mkCanvas = (w, h, d) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * d)); c.height = Math.max(1, Math.round(h * d)); const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); return [c, x]; };
-  const rrPath = (x, X, y, w, h, r) => { r = Math.min(r, w / 2, h / 2); x.beginPath(); x.moveTo(X + r, y); x.arcTo(X + w, y, X + w, y + h, r); x.arcTo(X + w, y + h, X, y + h, r); x.arcTo(X, y + h, X, y, r); x.arcTo(X, y, X + w, y, r); x.closePath(); };
+  const rrPath = (x, X, y, w, h, r) => { r = Math.max(0, Math.min(r, w / 2, h / 2)); x.beginPath(); x.moveTo(X + r, y); x.arcTo(X + w, y, X + w, y + h, r); x.arcTo(X + w, y + h, X, y + h, r); x.arcTo(X, y + h, X, y, r); x.arcTo(X, y, X + w, y, r); x.closePath(); };
   // a soft blurred blob of a path (a cast shadow); canvas filters are not on every iPad, so this uses an offset shadow
   const soft = (x, d, blur, col, path) => { x.save(); x.shadowColor = col; x.shadowBlur = blur * d; x.shadowOffsetX = 10000 * d; x.translate(-10000, 0); x.fillStyle = '#000'; path(); x.fill(); x.restore(); };
   // wood: a gradient plank with grain lines and a knot or two (drawn once into a cached layer)
@@ -68,7 +68,7 @@
     const btn = (cls, txt, fn) => { const b = mk('button', cls, txt); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); fn(); }); return b; };
     let countRaf = 0;
     const open = () => { cancelAnimationFrame(countRaf); ov.innerHTML = ''; ov.style.display = 'flex'; const c = mk('div', 'bbcard'); ov.appendChild(c); return c; };
-    const seg = (g, onPaint) => {
+    const seg = g => {
       const wrap = mk('div', ''); wrap.style.cssText = 'display:flex;flex-direction:column;gap:6px;align-items:center';
       wrap.appendChild(mk('div', 'bblab', g.label)); const row = mk('div', 'bbseg');
       const bs = g.options.map(o => { const b = btn('', o.label, () => { g.value = o.value; paint(); if (g.onChange) g.onChange(o.value); }); row.appendChild(b); return [b, o.value]; });
@@ -120,7 +120,6 @@
         if (o.menu) c.appendChild(btn('bb2nd', 'Change players', o.menu));
       },
       hide(){ cancelAnimationFrame(countRaf); ov.style.display = 'none'; ov.innerHTML = ''; },
-      isOpen: () => ov.style.display !== 'none',
       kill(){ cancelAnimationFrame(countRaf); }
     };
     return ui;
@@ -219,8 +218,7 @@
     k.clearTimers = () => { tms.forEach(clearTimeout); tms.clear(); };
     k.pt = e => { const r = cv.getBoundingClientRect(); return {x: e.clientX - r.left, y: e.clientY - r.top}; };
     k.ui = bbUI(el, api);
-    k.hideMenu = () => k.ui.hide(); k.menuOpen = () => k.ui.isOpen();
-    k.rr = (x, y, w, h, r) => rrPath(cx, x, y, w, h, r);
+    k.hideMenu = () => k.ui.hide();
     k.pill = (label, value, X, y, align, dot, size, extra) => pill(cx, X, y, label, value, align, dot, size, extra);
     k.cleanup = () => { dead = true; cancelAnimationFrame(raf); frameFn = null; k.clearTimers(); k.ui.kill(); offs.forEach(f => f()); offs.length = 0; if (ro) ro.disconnect(); el.innerHTML = ''; };
     size();
@@ -235,7 +233,7 @@
       const opt = Object.assign({players:1, level:'easy'}, api.store.get('opts') || {});
       const side = v => v === 1 || v === 3 ? 0 : v === 2 || v === 4 ? 1 : -1, isKing = v => v >= 3;
       const PC = [{c:'#ef4444', l:'#fca5a5', d:'#7f1d1d', dot:'#ef4444'}, {c:'#334155', l:'#94a3b8', d:'#0b1120', dot:'#1e293b'}];
-      let state = 'menu', B = Array(64).fill(0), turn = 0, sel = -1, path = [], seqs = [], moving = null, quiet = 0, last = null, winner = -1, gone = [], landAt = {}, nudge = 0, combo = 0;
+      let state = 'menu', B = Array(64).fill(0), turn = 0, sel = -1, path = [], seqs = [], moving = null, quiet = 0, last = null, gone = [], landAt = {}, nudge = 0, combo = 0;
       const names = () => opt.players === 1 ? ['You', 'Computer'] : [api.name || 'Red', 'Black'];
       function startScreen(){
         state = 'menu';
@@ -247,7 +245,7 @@
         api.store.set('opts', opt); k.hideMenu();
         B = Array(64).fill(0);
         for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if ((r + c) % 2 === 1){ if (r < 3) B[r * 8 + c] = 2; else if (r > 4) B[r * 8 + c] = 1; }
-        turn = 0; sel = -1; path = []; moving = null; quiet = 0; last = null; winner = -1; gone = []; landAt = {}; state = 'play'; refresh();
+        turn = 0; sel = -1; path = []; moving = null; quiet = 0; last = null; gone = []; landAt = {}; state = 'play'; refresh();
       }
       // every complete move for a side: {from, steps:[to...], caps:[cell...]}; captures are mandatory and continue while possible
       function movesFor(b, s){
@@ -299,9 +297,6 @@
         if (path.length === 0) sel = -1;
       }
       k.on(k.cv, 'pointerup', e => tap(cellAt(k.pt(e))));
-      el._st = () => state;
-      el._test = () => { if (!human()) return []; const r = k.cv.getBoundingClientRect(), pt = i => ({x:r.left + G.x + ((i & 7) + 0.5) * G.q, y:r.top + G.y + ((i >> 3) + 0.5) * G.q});
-        return {sel, path:path.slice(), moves:seqs.map(m => ({from:pt(m.from), steps:m.steps.map(pt), caps:m.caps.length, fromCell:m.from, cells:m.steps.slice()}))}; };
       // --- a move animates hop by hop; each capture pops ---
       function commit(m){ const v = B[m.from]; moving = {m, v, i:0, t:0, at:m.from}; sel = -1; path = []; combo = 0; }
       function hopLanded(to, capCell){
@@ -327,15 +322,18 @@
         if (opt.players === 1 && turn === 1) k.after(650, () => { if (state === 'play' && turn === 1 && !moving) commit(aiMove()); });
       }
       function gameOver(w){
-        state = 'over'; winner = w;
+        state = 'over';
+        // The game is saved the moment it ends; only its card waits. Saved inside the timer, a child who left in those
+        // 1.4 s lost the game: not counted, and not recorded as a best.
+        const left = count(0), sc = (w === 0 ? 10 : 0) + left, res = opt.players === 1 ? saveQuiet(api, sc, false) : null;
         if (w >= 0){ J.flash(0.35, '#fff7d6'); J.shake(6); for (let i = 0; i < 64; i++) if (side(B[i]) === w){ const p = cellXY(i); J.burst(p.x, p.y, 3, ['#fde047', '#fff'], 'star', 160, 1); } }
         k.after(1400, () => {
-          state = 'end'; const [a, b] = names(), left = count(0);
+          state = 'end';
           const head = w < 0 ? "It's a draw!" : opt.players === 1 ? (w === 0 ? 'You win!' : 'The computer wins this time') : names()[w] + ' wins!';
           const vs = [{text:'🔴 ' + count(0), color:'#fca5a5'}, {text:count(1) + ' ⚫', color:'#cbd5e1'}];
           if (opt.players === 1){
-            const sc = (w === 0 ? 10 : 0) + left, res = saveQuiet(api, sc, w === 0);
-            if (w === 0 && !res.isBest) api.confetti(60);
+            // a win gets confetti: the shell's on a new best (held back when it was saved), the game's own otherwise
+            if (w === 0) api.confetti(60);
             const stars = w === 0 ? (left >= 6 ? 3 : 2) : w < 0 || left >= 3 ? 1 : 0;
             k.ui.end({icon:w === 0 ? '🏆' : w < 0 ? '🤝' : '🤖', title:head, stars, score:sc, scoreLabel:'Points', res, vs, line:(w === 0 ? '10 for the win + ' : '') + left + ' piece' + (left === 1 ? '' : 's') + ' left', again:begin, menu:startScreen});
           } else { if (w >= 0) api.confetti(60); k.ui.end({icon:w < 0 ? '🤝' : '🏆', title:head, vs, line:'Pieces left on the board', again:begin, menu:startScreen}); }
@@ -471,7 +469,7 @@
       }
       k.frame(dt => { if (state === 'play' || state === 'over') update(dt); else J.update(dt); draw(); });
       startScreen();
-      return () => { delete el._test; delete el._st; k.cleanup(); };
+      return () => k.cleanup();
     }
   };
 })();

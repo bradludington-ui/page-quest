@@ -104,7 +104,7 @@
       anim = requestAnimationFrame(tick);
     };
     // ---- canvas helpers ----
-    K.rr = (cx, x, y, w, h, r) => { r = Math.min(r, w/2, h/2); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); };
+    K.rr = (cx, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w/2, h/2)); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); };
     // glass HUD pill: label (small caps) over a big value. Returns {x, w, cx, cy} so pop-ups can fly to it.
     K.pill = (cx, x, y, label, value, op) => {
       op = op || {}; const h = op.h || 46, fs = op.fs || 24, ic = op.icon || '';
@@ -333,7 +333,7 @@
       };
       const begin = () => {
         K.hide(); K.clearFx(); mode = 'play'; score = 0; timeLeft = ROUND; streak = 0; made = 0; shots = 0; bestRun = 0;
-        el.dataset.score = 0; hoopX = BASE_X; slidePhase = 0; balls.length = 0; pops.length = 0; ready = newBall(); held = null; nextBallIn = 0;
+        hoopX = BASE_X; slidePhase = 0; balls.length = 0; pops.length = 0; ready = newBall(); held = null; nextBallIn = 0;
         pop('Go!', LW/2, 200, '#ffd84d', 1.2, 1.3);
       };
       const finish = () => {
@@ -380,7 +380,9 @@
       cv.addEventListener('pointerdown', down);
       cv.addEventListener('pointermove', move);
       cv.addEventListener('pointerup', up);
-      cv.addEventListener('pointercancel', up);
+      // a touch the iPad cancels drops the flick: it shot, and counted a shot
+      const cancel = e => { if (held && e.pointerId === held.id) held = null; };
+      cv.addEventListener('pointercancel', cancel);
 
       // ---- physics (unchanged rules) ----
       const hitPoint = (b, px, py, e) => {
@@ -430,7 +432,7 @@
       const basket = b => {
         b.scored = true; b.res = true; made++; streak++; netWiggle = 1; bestRun = Math.max(bestRun, streak);
         const fire = streak > 3, pts = fire ? 3 : 2;
-        score += pts; el.dataset.score = score;
+        score += pts;
         const sw = !b.touched;
         const [sx, sy] = W2S(hoopX, RIM_Y + 20);
         K.burst(sx, sy, sw ? 26 : 16, {cols: fire ? ['#fde047', '#fb923c', '#ef4444', '#fff'] : ['#fde047', '#fff', '#7dd3fc'], shape: 'star', speed: 320*Math.max(0.6, sc), grav: 500, size: 5*Math.max(0.7, sc), life: 0.8});
@@ -442,10 +444,10 @@
       };
       const settle = b => { if (!b.scored && mode === 'play') { if (streak >= 3) pop('Fire out', START.x + 40, START.y - 110, '#cfe3ff', 0.9, 0.8); streak = 0; } };
 
-      const update = (dt, rdt) => {
+      const update = (dt, rdt, real) => {
         T += rdt;
         if (mode === 'play') {
-          timeLeft -= rdt;
+          timeLeft -= real;
           if (nextBallIn > 0) { nextBallIn -= rdt; if (nextBallIn <= 0 && !ready) ready = newBall(); }
           if (score >= 10) { slidePhase += dt*(0.9 + Math.min(2.6, (score - 10)*0.05)); hoopX = BASE_X + Math.sin(slidePhase)*165; }
           if (timeLeft <= 0) { timeLeft = 0; mode = 'ending'; held = null; ready = null; pop('Time!', LW/2, 220, '#ffd84d', 1.6, 1.5); later(() => { balls.length = 0; finish(); }, 1600); }
@@ -590,9 +592,11 @@
       };
       const frame = now => {
         raf = requestAnimationFrame(frame);
-        const rdt = Math.min(0.033, (now - (last || now))/1000); last = now;
+        // The 60-second clock runs on real time, capped at 0.25 s so a return from the background does not eat it; the
+        // physics keeps its 33 ms cap. On capped frame time, a round at 20 frames a second lasted 91 s.
+        const real = Math.min(0.25, (now - (last || now))/1000), rdt = Math.min(0.033, real); last = now;
         const dt = K.tick(rdt);
-        update(dt, rdt); draw();
+        update(dt, rdt, real); draw();
       };
       menu();
       raf = requestAnimationFrame(frame);
@@ -602,7 +606,7 @@
         timers.forEach(t => clearTimeout(t)); timers.clear();
         window.removeEventListener('resize', size);
         cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move);
-        cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
+        cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', cancel);
         K.destroy();
         el.innerHTML = '';
       };

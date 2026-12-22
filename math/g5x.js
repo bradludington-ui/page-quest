@@ -30,13 +30,20 @@
   function money(v){ return (v < 0 ? MS : '') + '$' + Math.abs(v); }
   function sgn(v){ return v > 0 ? '+' + v : N(v); }
   function distinct(R, k, lo, hi, ok){ const s = new Set(); let g = 0; while (s.size < k && g++ < 800){ const v = R.int(lo, hi); if (!ok || ok(v)) s.add(v); } return s.size === k ? [...s] : null; }
-  function plural(n, w){ return n === 1 ? w : w + 's'; }
-  // a number line that fits every value in vals (points drawn are pts)
-  function nlAuto(pts, vals, extra){
-    const all = (vals || []).concat(pts.map(p => p.x)); const m = Math.max(5, ...all.map(Math.abs));
+  function plural(n, w){ return Math.abs(n) === 1 ? w : w + 's'; }
+  const feet = n => Math.abs(n) === 1 ? 'foot' : 'feet';
+  // "a 9-inch card", "an 8-inch card": 8, 11, 18 and 80-89 start with a vowel sound
+  function aan(n){ const t = String(Math.abs(n)); return t[0] === '8' || t === '11' || t === '18' ? 'an' : 'a'; }
+  // a number line that fits every value in vals (points drawn are pts). No picture rather than a wrong one: none when a
+  // value is past 100 (the line stops there), and none when two labels would print over each other. The app draws the
+  // line 580 wide and a label in bold 15, about 9 wide for each character, centred on its point.
+  function nlAuto(pts, vals){
+    const all = (vals || []).concat(pts.map(p => p.x)); const m = Math.max(5, ...all.map(Math.abs)); if (m > 100) return undefined;
     const L = m <= 10 ? 10 : m <= 20 ? 20 : m <= 30 ? 30 : m <= 50 ? 50 : 100;
     const step = L <= 30 ? 1 : L <= 50 ? 5 : 10, lab = L <= 10 ? 2 : L <= 30 ? 5 : L <= 50 ? 10 : 20;
-    return Object.assign({ type:'numberline', min:-L, max:L, step, label:lab, points:pts }, extra || {});
+    const lx = pts.filter(p => p.label).map(p => ({ x:p.x / (2 * L) * 580, w:9 * String(p.label).length })).sort((a, b) => a.x - b.x);
+    for (let i = 1; i < lx.length; i++) if (lx[i].x - lx[i - 1].x < (lx[i].w + lx[i - 1].w) / 2 + 4) return undefined;
+    return { type:'numberline', min:-L, max:L, step, label:lab, points:pts };
   }
   function nlv(vals){ return nlAuto(vals.map(x => ({ x, label:N(x) })), []); }
   // pick a question type allowed at this level; a type may return null to ask for a fresh one
@@ -89,7 +96,7 @@
         const r = step(cur); if (!r) return null; cur = r.items; mn = Math.min(mn, r.v); mx = Math.max(mx, Math.abs(r.v));
         steps.push({ k:r.k, txt:r.txt, inside:!!r.inside, gk:r.gk, after:show(cur) });
       }
-      return { v:cur[0].n, steps, mn, mx };
+      return { v:cur[0].n + 0, steps, mn, mx };   // + 0 turns −0 (from (−4 + 4) × (−5)) into a plain 0
     } catch (e){ if (e === BADX) return null; throw e; }
   }
   const KWORD = { exp:'Exponent', '×':'Multiply', '÷':'Divide', '+':'Add', '−':'Subtract' };
@@ -179,7 +186,7 @@
   addT(IO, (R, lvl) => { const L = ioLim(lvl) * 2; const d = R.int(6, L), u = R.int(2, d - 1); const r = -d + u;
     return { q:`A diver is at ${N(-d)} feet (below sea level). She swims UP ${u} feet. What is her new elevation?`, kind:'num', a:r, unit:'ft', model:nlAuto([{ x:-d, label:'diver' }, { x:0, label:'sea' }], [r]),
       hint:'Going up means add. Start at the diver and move toward 0.',
-      steps:[`Up means add: ${N(-d)} + ${u}`, ...addSteps(-d, u).slice(0, -1), `Her new elevation is ${N(r)} feet.`] }; });
+      steps:[`Up means add: ${N(-d)} + ${u}`, ...addSteps(-d, u).slice(0, -1), `Her new elevation is ${N(r)} ${feet(r)}.`] }; });
   addT(IO, (R, lvl) => { const L = ioLim(lvl) * 2; const d = R.int(5, L), u = R.int(5, L); const r = -d - u;
     return { q:`A submarine is at ${N(-d)} feet. It dives DOWN another ${u} feet. What is its new elevation?`, kind:'num', a:r, unit:'ft',
       hint:'Going down means subtract. You are already below 0, so you go even lower.',
@@ -187,7 +194,7 @@
   addT(IO, (R, lvl) => { const L = ioLim(lvl) * 2; const e = R.int(2, L), d = R.int(e + 1, e + L); const r = e - d;
     return { q:`A hiker starts on a trail at ${e} feet above sea level and walks DOWN ${d} feet into a valley below sea level. What is the hiker's new elevation?`, kind:'num', a:r, unit:'ft',
       hint:'Start at the first elevation and subtract how far the hiker walked down.',
-      steps:[`Down means subtract: ${e} − ${d}`, ...subSteps(e, d).slice(0, -1), `${e} − ${d} = ${N(r)}`, `The hiker is at ${N(r)} feet, below sea level.`] }; });
+      steps:[`Down means subtract: ${e} − ${d}`, ...subSteps(e, d).slice(0, -1), `${e} − ${d} = ${N(r)}`, `The hiker is at ${N(r)} ${feet(r)}, below sea level.`] }; });
   addT(IO, (R, lvl) => { const L = ioLim(lvl) * 2; const x = R.int(5, L), y = R.int(5, L); const r = y - x; const n = R.pick(NAMES);
     return { q:`${n}'s account balance is ${money(-x)} (${n} owes money). Then ${n} deposits $${y}. What is the new balance in dollars?`, kind:'num', a:r, unit:'$',
       hint:'A deposit adds money. Start at the negative balance and add.',
@@ -197,12 +204,12 @@
       hint:'Spending subtracts. If you spend more than you have, the balance is negative.',
       steps:[`Spending subtracts: ${x} − ${y}`, `${y} is more than ${x}, so the answer is negative.`, `Sizes: ${y} − ${x} = ${y - x}`, `The new balance is ${money(r)} (${n} owes $${y - x}).`] }; });
   addT(IO, (R, lvl) => { const k = lvl + 1; const p = []; for (let i = 0; i < k; i++) p.push(R.chance(0.5) ? R.int(1, 15) : -R.int(1, 15));
-    if (!p.some(x => x < 0) || !p.some(x => x > 0)) return null; const w = p.map(x => x > 0 ? `gained ${x} yards` : `lost ${-x} yards`);
+    if (!p.some(x => x < 0) || !p.some(x => x > 0)) return null; const w = p.map(x => x > 0 ? `gained ${x} ${plural(x, 'yard')}` : `lost ${-x} ${plural(x, 'yard')}`);
     const desc = w.length === 2 ? w.join(' and then ') : w.slice(0, -1).join(', ') + ', and then ' + w[w.length - 1]; const t = sum(p);
     const run2 = []; let s = p[0]; for (let i = 1; i < p.length; i++){ run2.push(`${N(s)} + ${P(p[i])} = ${N(s + p[i])}`); s += p[i]; }
     return { q:`A football team ${desc}. What is the total change in yards?`, kind:'num', a:t, unit:'yards',
       hint:'Gains are positive. Losses are negative. Add them all up.',
-      steps:[`Write each play as an integer: ${p.map(N).join(', ')}`, ...run2, `The total change is ${N(t)} yards.`] }; });
+      steps:[`Write each play as an integer: ${p.map(N).join(', ')}`, ...run2, `The total change is ${N(t)} ${plural(t, 'yard')}.`] }; });
   addT(IO, (R, lvl) => { const k = lvl + 2; const p = []; for (let i = 0; i < k; i++) p.push(R.int(-2, 2)); if (!p.some(x => x < 0)) return null; const t = sum(p); const n = R.pick(NAMES);
     return { q:`In golf, a score below par is negative. ${n}'s scores compared to par on ${k} holes were ${p.map(sgn).join(', ')}. What is ${n}'s total compared to par?`, kind:'num', a:t,
       hint:'Add the scores. Each +1 and −1 pair cancels to 0.',
@@ -232,9 +239,9 @@
       hint:'Moving right adds. Moving left subtracts.',
       steps:[left ? `Left means subtract: ${N(a)} − ${d}` : `Right means add: ${N(a)} + ${d}`, `Count ${d} jumps from ${N(a)}.`, `You land on ${N(r)}.`] }; });
   addT(IO, (R, lvl) => { const L = [0, 10, 15, 20][lvl]; const x = R.int(1, L), y = R.int(1, L); const r = x - y; const z = Math.min(x, y);
-    return { q:`A mat has ${x} positive counters (+1 each) and ${y} negative counters (−1 each). After you take away all the zero pairs, what is the value on the mat?`, kind:'num', a:r,
+    return { q:`A mat has ${x} positive ${x === 1 ? 'counter (worth +1)' : 'counters (+1 each)'} and ${y} negative ${y === 1 ? 'counter (worth −1)' : 'counters (−1 each)'}. After you take away all the zero pairs, what is the value on the mat?`, kind:'num', a:r,
       hint:'One + counter and one − counter make a zero pair (+1 + −1 = 0). Take the pairs away and count what is left.',
-      steps:[`Match each + with a −. You can make ${z} zero ${plural(z, 'pair')}.`, `Take them away: ${x - z} positive and ${y - z} negative counters are left.`, r === 0 ? 'Nothing is left, so the value is 0.' : `${Math.abs(r)} ${r > 0 ? 'positive' : 'negative'} ${plural(Math.abs(r), 'counter')} left.`, `Value: ${N(r)}  (that is ${x} + ${P(-y)} = ${N(r)})`] }; });
+      steps:[`Match each + with a −. You can make ${z} zero ${plural(z, 'pair')}.`, `Take them away: ${x - z} positive and ${y - z} negative ${plural(y - z, 'counter')} ${y - z === 1 ? 'is' : 'are'} left.`, r === 0 ? 'Nothing is left, so the value is 0.' : `${Math.abs(r)} ${r > 0 ? 'positive' : 'negative'} ${plural(Math.abs(r), 'counter')} left.`, `Value: ${N(r)}  (that is ${x} + ${P(-y)} = ${N(r)})`] }; });
   addT(IO, (R, lvl) => { const d = R.int(1, [0, 4, 7, 9][lvl]), h = R.int(2, [0, 5, 8, 12][lvl]); const r = -d * h;
     return { q:`The temperature dropped ${d} ${plural(d, 'degree')} every hour for ${h} hours. What was the total change in temperature? (Use a negative number for a drop.)`, kind:'num', a:r, unit:'°',
       hint:'A drop each hour is a negative number. Multiply it by the number of hours.',
@@ -273,8 +280,8 @@
     return { q:`${show(e.it)} = ?`, kind:'num', a:e.s.v, hint:'Work from left to right, one step at a time. Change each subtraction into adding the opposite.', steps:stepLines(e.s) }; });
   addT(IO, [2, 3], (R, lvl) => { const e = ioExpr(R, lvl, R.int(1, 2)); if (!e) return null;
     return { q:`${show(e.it)} = ?`, kind:'num', a:e.s.v, hint:'Multiply or divide first, then add or subtract. Watch the signs!', steps:stepLines(e.s) }; });
-  addT(IO, [2, 3], (R, lvl) => { const e = ioExpr(R, lvl, R.pick([3, 4])); if (!e) return null;
-    return { q:`${show(e.it)} = ?`, kind:'num', a:e.s.v, hint:'Do the parentheses first, then multiply. Count the negative signs.', steps:stepLines(e.s) }; });
+  addT(IO, [2, 3], (R, lvl) => { const sh = R.pick([3, 4]), e = ioExpr(R, lvl, sh); if (!e) return null;
+    return { q:`${show(e.it)} = ?`, kind:'num', a:e.s.v, hint:sh === 3 ? 'Do the parentheses first, then multiply. Count the negative signs.' : 'Multiply from left to right. Count the negative signs: an even number of them makes the answer positive.', steps:stepLines(e.s) }; });
   addT(IO, [1], (R, lvl) => { const a = -R.int(1, 9), b = -R.int(1, 9); const r = a + b;
     return { q:`Two negative numbers, ${N(a)} and ${N(b)}, are added. What is the sum?`, kind:'num', a:r, hint:'Same signs: add the sizes and keep the negative sign.', steps:addSteps(a, b) }; });
   addT(IO, [2, 3], (R, lvl) => { const k = R.pick([3, 4]); const L = ioLim(lvl); for (let g = 0; g < 80; g++){
@@ -289,7 +296,7 @@
       steps:[`${o1.txt} = ${N(o1.r)}`, `${o2.txt} = ${N(o2.r)}`, `Answer: ${a}`] }; });
   addT(IO, (R, lvl) => { const L = ioLim(lvl); const a = rnz(R, -L, L);
     return { q:`What number can you add to ${N(a)} to get exactly 0?`, kind:'num', a:-a, hint:'A number plus its opposite is 0. That is a zero pair!',
-      steps:[`${N(a)} is ${Math.abs(a)} units from 0.`, `To get back to 0, add its opposite, ${N(-a)}.`, `${N(a)} + ${P(-a)} = 0`, `Answer: ${N(-a)}`] }; });
+      steps:[`${N(a)} is ${Math.abs(a)} ${plural(a, 'unit')} from 0.`, `To get back to 0, add its opposite, ${N(-a)}.`, `${N(a)} + ${P(-a)} = 0`, `Answer: ${N(-a)}`] }; });
 
   M['g5.intops'] = { name:'Add, subtract, multiply & divide integers', unit:'g5u5', warm:true, gen(R, lvl){ return run(R, lvl, IO); } };
 
@@ -304,7 +311,8 @@
     (R, l) => [num(ov(R, l, 1, 20)), '+', pow(num(ov(R, l, 2, l === 1 ? 4 : 6)), 2), '×', num(ov(R, l, 2, 5))],
     (R, l) => [pow(grp([num(ov(R, l, 1, 6)), '+', num(ov(R, l, 1, 6))]), 2), '−', num(ov(R, l, 1, 20))],
     (R, l) => [num(ov(R, l, 2, 6)), '×', grp([num(ov(R, l, 2, 9)), '+', num(ov(R, l, 1, 9))]), '−', pow(num(R.int(2, l === 1 ? 3 : 4)), 2)],
-    (R, l) => { const a = ov(R, l, 2, 10); const ds = [2, 3, 4, 5, 6, 8, 9].filter(d => (a * a) % d === 0); return [pow(num(a), 2), '÷', num(R.pick(ds)), '+', num(ov(R, l, 1, 15))]; },
+    // 7 is listed so that 7² (and (−7)²) has a divisor: an empty list made R.pick give undefined, thrown away only by luck
+    (R, l) => { const a = ov(R, l, 2, 10); const ds = [2, 3, 4, 5, 6, 7, 8, 9].filter(d => (a * a) % d === 0); return [pow(num(a), 2), '÷', num(R.pick(ds)), '+', num(ov(R, l, 1, 15))]; },
     (R, l) => [num(ov(R, l, 2, 5)), '×', grp([num(ov(R, l, 2, 9)), '+', grp([num(ov(R, l, 5, 15)), '−', num(R.int(1, 4))])], true)],
     (R, l) => { const e = rnz(R, l === 3 ? -6 : 1, 6), q = ov(R, l, 1, 6), s = e * q, a = l === 3 ? R.int(-3, s + 3) : R.int(1, Math.max(1, s - 1)); const c = ov(R, l, 7, 12);
       return [grp([num(a), '+', num(s - a)]), '÷', grp([num(c), '−', num(c - e)])]; },
@@ -326,14 +334,17 @@
   OSHAPES.forEach((_, i) => addT(OO, (R, lvl) => { const e = oMake(R, lvl, i); if (!e) return null;
     return { q:`Find the value:  ${show(e.it)}`, kind:'num', a:e.s.v, hint:PEMDAS, steps:stepLines(e.s) }; }));
   // which part first?
-  function opPairs(items, out){
+  // rk (optional) gets each part's rank: inside parentheses 0, an exponent 1, × or ÷ 2, + or − 3
+  function opPairs(items, out, rk, inG){
     for (let i = 0; i < items.length; i++){ const t = items[i];
-      if (i % 2){ const L = items[i - 1], Rt = items[i + 1]; if (isN(L) && isN(Rt)) out.push(`${N(L.n)} ${t} ${P(Rt.n)}`); continue; }
-      if (t.g) opPairs(t.g, out); else if (t.p){ if (isN(t.p)) out.push(pw(t.p.n, t.e)); else if (t.p.g) opPairs(t.p.g, out); } }
+      if (i % 2){ const L = items[i - 1], Rt = items[i + 1]; if (isN(L) && isN(Rt)){ out.push(`${N(L.n)} ${t} ${P(Rt.n)}`); if (rk) rk.push(inG ? 0 : t === '×' || t === '÷' ? 2 : 3); } continue; }
+      if (t.g) opPairs(t.g, out, rk, true); else if (t.p){ if (isN(t.p)){ out.push(pw(t.p.n, t.e)); if (rk) rk.push(inG ? 0 : 1); } else if (t.p.g) opPairs(t.p.g, out, rk, true); } }
     return out;
   }
-  addT(OO, (R, lvl) => { const e = oMake(R, lvl, R.pick([0, 2, 3, 4, 6, 7, 8, 13, 14, 15])); if (!e) return null;
-    const first = e.s.steps[0].txt.split(' = ')[0]; const cs = opPairs(e.it, []); if (cs.indexOf(first) < 0) return null; const ds = cs.filter(c => c !== first); if (!ds.length) return null;
+  // a part of the same rank as the keyed one is not offered: in 5 × 5 − 12 ÷ 3, doing 12 ÷ 3 first is not wrong.
+  // Shapes 4 and 8 have one part only, and both parts of shape 15 are in parentheses, so they are not in the list.
+  addT(OO, (R, lvl) => { const e = oMake(R, lvl, R.pick([0, 2, 3, 6, 7, 13, 14])); if (!e) return null;
+    const first = e.s.steps[0].txt.split(' = ')[0]; const rk = [], cs = opPairs(e.it, [], rk), fi = cs.indexOf(first); if (fi < 0) return null; const ds = cs.filter((c, i) => c !== first && rk[i] !== rk[fi]); if (!ds.length) return null;
     const why = e.s.steps[0].inside ? `It is inside the ${e.s.steps[0].gk}, and parentheses come first.` : e.s.steps[0].k === 'exp' ? 'There are no parentheses left to do, so the exponent comes first.' : 'There are no parentheses or exponents, so multiplication and division come before addition and subtraction.';
     return { q:`In  ${show(e.it)},  which part should you do FIRST?`, kind:'choice', a:first, choices:choose(first, ds), hint:PEMDAS,
       steps:['Go down the list: Parentheses, Exponents, × and ÷, then + and −.', why, `So do ${first} first.`] }; });
@@ -364,10 +375,10 @@
         hint:'Test each choice. Remember: parentheses first!',
         steps:[`With no parentheses: ${show(plain)} = ${ps.v}`, ...opts.map((o, i) => `${show(o)} = ${vals[i]}${i === k ? '  ✓' : ''}`), `Answer: ${ans}`] }; } return null; });
   // error analysis
-  addT(OO, (R, lvl) => { const nm = R.pick(NAMES); const e = oMake(R, lvl, R.pick([0, 2, 3, 13, 14])); if (!e) return null; const w = ltr(e.it); if (w === null || w === e.s.v) return null;
+  addT(OO, (R, lvl) => { const nm = R.pick(NAMES); const e = oMake(R, lvl, R.pick([0, 2, 3, 13, 14])); if (!e) return null; const w = ltr(e.it); if (w === null || w === e.s.v || (lvl < 3 && w < 0)) return null;
     return { q:`${nm} got ${N(w)} for  ${show(e.it)}.  What is the correct value?`, kind:'num', a:e.s.v, hint:PEMDAS,
       steps:[`${nm} worked straight from left to right. That is the mistake!`, '× and ÷ must come before + and −.', ...stepLines(e.s)] }; });
-  addT(OO, (R, lvl) => { const nm = R.pick(NAMES); const e = oMake(R, lvl, R.pick([0, 2, 3, 4, 13, 14])); if (!e) return null; const w = ltr(e.it); if (w === null || w === e.s.v) return null;
+  addT(OO, (R, lvl) => { const nm = R.pick(NAMES); const e = oMake(R, lvl, R.pick([0, 2, 3, 4, 13, 14])); if (!e) return null; const w = ltr(e.it); if (w === null || w === e.s.v || (lvl < 3 && w < 0)) return null;
     const right = R.chance(0.5), claim = right ? e.s.v : w, a = right ? 'Yes' : 'No';
     return { q:`${nm} says  ${show(e.it)} = ${N(claim)}.  Is ${nm} correct?`, kind:'choice', a, choices:['Yes', 'No'], hint:'Work it out yourself with the order of operations, then compare.',
       steps:[...stepLines(e.s), right ? `${nm} got ${N(claim)}, which matches. Yes!` : `${nm} got ${N(claim)} by going left to right. The correct value is ${N(e.s.v)}, so No.`] }; });
@@ -389,9 +400,10 @@
       it:[num(m), '−', num(k), '×', num(c)], bad:[[grp([num(m), '−', num(k)]), '×', num(c)], [num(m), '−', num(k), '+', num(c)], [num(k), '×', num(c), '+', num(m)]] }; },
     (R) => { const k = R.int(2, 8), a = R.int(2, 6), b = R.int(2, 6); return { t:`Each of ${k} friends gets a bag with ${a} apples and ${b} oranges.`, ask:'How many pieces of fruit is that in all?',
       it:[num(k), '×', grp([num(a), '+', num(b)])], bad:[[num(k), '×', num(a), '+', num(b)], [num(k), '+', num(a), '×', num(b)], [grp([num(k), '+', num(a)]), '×', num(b)]] }; },
-    (R) => { const k = R.int(2, 6), e = R.int(1, 5), t = k * R.int(3, 9); return { t:`${t} cookies are shared equally by ${k} friends. Then each friend gets ${e} more cookies from a new batch.`, ask:'How many cookies does each friend have?',
+    (R) => { const k = R.int(2, 6), e = R.int(1, 5), t = k * R.int(3, 9); return { t:`${t} cookies are shared equally by ${k} friends. Then each friend gets ${e} more ${plural(e, 'cookie')} from a new batch.`, ask:'How many cookies does each friend have?',
       it:[num(t), '÷', num(k), '+', num(e)], bad:[[num(t), '÷', grp([num(k), '+', num(e)])], [grp([num(t), '+', num(e)]), '÷', num(k)], [num(t), '×', num(k), '+', num(e)]] }; },
-    (R) => { const d = R.int(5, 15), w = R.int(2, 7), s = R.int(1, 20), n = R.pick(NAMES); return { t:`${n} earns $${d} a day for ${w} days, then spends $${s}.`, ask:'How many dollars does ' + n + ' have now?',
+    // spends less than was earned: no negative money, and "s − d × w" can never come to the key's value
+    (R) => { const d = R.int(5, 15), w = R.int(2, 7), s = R.int(1, Math.min(20, d * w - 1)), n = R.pick(NAMES); return { t:`${n} earns $${d} a day for ${w} days, then spends $${s}.`, ask:'How many dollars does ' + n + ' have now?',
       it:[num(d), '×', num(w), '−', num(s)], bad:[[num(d), '×', grp([num(w), '−', num(s)])], [num(d), '+', num(w), '−', num(s)], [num(s), '−', num(d), '×', num(w)]] }; },
     (R) => { const s = R.int(3, 9), x = R.int(2, 20); return { t:`A square garden has sides of ${s} feet. A flower bed of ${x} square feet is added next to it.`, ask:'What is the total area in square feet?',
       it:[pow(num(s), 2), '+', num(x)], bad:[[num(s), '×', num(2), '+', num(x)], [pow(grp([num(s), '+', num(x)]), 2)], [num(4), '×', num(s), '+', num(x)]] }; },
@@ -399,7 +411,9 @@
       it:[num(t), '×', grp([num(a), '+', num(b)])], bad:[[num(t), '×', num(a), '+', num(b)], [num(t), '+', num(a), '+', num(b)], [grp([num(t), '+', num(a)]), '×', num(b)]] }; }
   ];
   STORIES.forEach(S => {
-    addT(OO, (R, lvl) => { const st = S(R); const ans = show(st.it); const bad = st.bad.map(show).filter(x => x !== ans);
+    // a wrong expression with the key's value (2 + 5 × 2 beside 2 × 5 + 2) would be a second right answer, so it goes;
+    // one that solve() cannot finish (a division that is not whole) has another value and stays
+    addT(OO, (R, lvl) => { const st = S(R); const ans = show(st.it), v = solve(st.it).v; const bad = st.bad.filter(b => { const s = solve(b); return show(b) !== ans && (!s || s.v !== v); }).map(show); if (!bad.length) return null;
       return { q:`${st.t} Which expression shows the answer to "${st.ask}"`, kind:'choice', a:ans, choices:choose(ans, bad), hint:'Read the story in order. Which numbers must be grouped or multiplied together?',
         steps:['Think about what happens first in the story, and what is multiplied or grouped.', `The story matches ${ans}.`, `Its value is ${N(solve(st.it).v)}.`] }; });
     addT(OO, (R, lvl) => { const st = S(R); const s = solve(st.it); if (!s || s.v < 0) return null;
@@ -410,13 +424,14 @@
   addT(OO, (R, lvl) => { const a = R.int(2, 9), b = R.int(2, 9), c = R.int(2, 9); const k = R.int(0, 2); let e1, e2;
     if (k === 0){ e1 = [num(a), '+', num(b), '×', num(c)]; e2 = [grp([num(a), '+', num(b)]), '×', num(c)]; }
     else if (k === 1){ e1 = [num(a), '×', pow(num(b % 4 + 2), 2)]; e2 = [pow(grp([num(a), '×', num(b % 4 + 2)]), 2)]; }
-    else { const x = R.int(20, 40); e1 = [num(x), '−', num(b), '−', num(c)]; e2 = [num(x), '−', grp([num(b), '−', num(c)])]; }
+    else { const x = R.int(20, 40), [u, w] = lvl < 3 && b < c ? [c, b] : [b, c]; e1 = [num(x), '−', num(u), '−', num(w)]; e2 = [num(x), '−', grp([num(u), '−', num(w)])]; }
     if (R.chance(0.5)) [e1, e2] = [e2, e1]; const s1 = solve(e1), s2 = solve(e2); const t1 = show(e1), t2 = show(e2);
     const ans = s1.v > s2.v ? t1 : s1.v < s2.v ? t2 : 'They are equal';
     return { q:`Which has the greater value?`, kind:'choice', a:ans, choices:[t1, t2, 'They are equal'], hint:'Find the value of each one using the order of operations.',
       steps:[`${t1} = ${s1.v}`, `${t2} = ${s2.v}`, `Answer: ${ans}`] }; });
   addT(OO, (R, lvl) => { const e = oMake(R, lvl, R.int(0, OSHAPES.length - 1)); if (!e) return null; const w = ltr(e.it);
     const truth = R.chance(0.5); let claim = e.s.v; if (!truth) claim = (w !== null && w !== e.s.v) ? w : e.s.v + R.pick([-2, -1, 1, 2]);
+    if (lvl < 3 && claim < 0) claim = e.s.v + R.pick([1, 2]);   // no negative numbers below level 3
     const a = claim === e.s.v ? 'True' : 'False';
     return { q:`True or false?   ${show(e.it)} = ${N(claim)}`, kind:'choice', a, choices:['True', 'False'], hint:PEMDAS,
       steps:[...stepLines(e.s), `The value is ${N(e.s.v)}, so the statement is ${a.toLowerCase()}.`] }; });
@@ -428,9 +443,10 @@
       steps:[`(☐ + ${b}) times ${c} is ${T}, so ☐ + ${b} = ${T} ÷ ${c} = ${x + b}`, `☐ = ${x + b} − ${b} = ${x}`, `Check: (${x} + ${b}) × ${c} = ${x + b} × ${c} = ${T} ✓`] }; });
   addT(OO, (R, lvl) => { for (let g = 0; g < 60; g++){ const a = R.int(2, 20), b = R.int(2, 9), c = R.int(2, 9);
       const res = OPS.map(op => { const s = solve([num(a), op, num(b), '×', num(c)]); return s ? s.v : null; }); const T = res[R.int(0, 3)]; if (T === null || (lvl < 3 && T < 0)) continue;
-      if (res.filter(v => v === T).length !== 1) continue; const ans = OPS[res.indexOf(T)];
+      // a ÷ b × c that solve() cannot finish still has a value (10 ÷ 6 × 6 = 10): it must not reach T, and the step says it
+      const ex = res.map(v => v === null ? a * c / b : v); if (ex.filter(v => v === T).length !== 1) continue; const ans = OPS[res.indexOf(T)];
       return { q:`Which sign goes in the box?   ${a} ☐ ${b} × ${c} = ${N(T)}`, kind:'choice', a:ans, choices:OPS.slice(), hint:'Try each sign. Remember × and ÷ come before + and −, left to right.',
-        steps:[...OPS.map((op, i) => `${a} ${op} ${b} × ${c} = ${res[i] === null ? 'not a whole number' : N(res[i])}${op === ans ? '  ✓' : ''}`), `Answer: ${ans}`] }; } return null; });
+        steps:[...OPS.map((op, i) => `${a} ${op} ${b} × ${c}${Number.isInteger(ex[i]) ? ' = ' + N(ex[i]) : ' is not a whole number'}${op === ans ? '  ✓' : ''}`), `Answer: ${ans}`] }; } return null; });
   addT(OO, (R, lvl) => { const a = R.int(2, 9), b = R.int(2, 9), c = R.int(2, 9), d = R.int(2, 9); const e = [num(a), '×', num(b), '+', num(c), '×', num(d)];
     const s = solve(e); const step1 = `${a} × ${b} = ${a * b}`, step2 = `${c} × ${d} = ${c * d}`;
     return { q:`${show(e)}:  which TWO steps happen before you add?`, kind:'choice', a:`${a} × ${b} and ${c} × ${d}`, choices:choose(`${a} × ${b} and ${c} × ${d}`, [`${b} + ${c} and then × ${d}`, `${a} × ${b} only`, `${a} × ${b + c} and then × ${d}`]),
@@ -440,7 +456,8 @@
 
   // ======================= g5.exponents =======================
   function mulOut(b, e){ return Array(e).fill(b < 0 ? '(' + N(b) + ')' : N(b)).join(' × '); }
-  function evSteps(b, e){ const v = Math.pow(b, e); const L = [`${pw(b, e)} means ${b < 0 ? '(' + N(b) + ')' : N(b)} multiplied by itself ${e} times (NOT ${N(b)} × ${e}).`, mulOut(b, e)];
+  // "used as a factor e times": "multiplied by itself e times" counts one multiplication too many. 2² is 2 × 2, so no NOT there.
+  function evSteps(b, e){ const v = Math.pow(b, e); const L = [`${pw(b, e)} means ${b < 0 ? '(' + N(b) + ')' : N(b)} is used as a factor ${e} times${b * e === v ? '' : ` (NOT ${N(b)} × ${e})`}.`, mulOut(b, e)];
     let acc = b; const part = []; for (let i = 1; i < e; i++){ part.push(`${N(acc)} × ${P(b)} = ${N(acc * b)}`); acc *= b; }
     if (e > 2) L.push('One step at a time: ' + part.join(',  ')); L.push(`${pw(b, e)} = ${N(v)}`); return L; }
   // base/exponent pairs sized by level
@@ -449,24 +466,25 @@
   const EX = [];
   addT(EX, (R, lvl) => { const [b, e, v] = bePair(R, lvl);
     return { q:`What is ${pw(b, e)}?`, kind:'num', a:v, hint:`The small raised number tells how many ${b}'s to multiply together.`, steps:evSteps(b, e) }; });
-  addT(EX, (R, lvl) => { const n = R.int([0, 1, 2, 3][lvl], [0, 4, 6, 9][lvl]); const v = Math.pow(10, n);
+  addT(EX, (R, lvl) => { const n = R.int([0, 1, 2, 3][lvl], [0, 4, 6, 8][lvl]); const v = Math.pow(10, n);   // 10⁸ = 100,000,000 is the most the keypad's 9 places hold
     return { q:`What is ${pw(10, n)}?`, kind:'num', a:v, hint:'For a power of 10, the exponent tells how many zeros come after the 1.',
-      steps:[`${pw(10, n)} means ${n} tens multiplied together.`, `Each × 10 adds one zero, so write 1 followed by ${n} ${plural(n, 'zero')}.`, `${pw(10, n)} = ${N(v)}`] }; });
+      steps:[n === 1 ? `${pw(10, 1)} is just one 10.` : `${pw(10, n)} means ${n} tens multiplied together.`, `Each × 10 adds one zero, so write 1 followed by ${n} ${plural(n, 'zero')}.`, `${pw(10, n)} = ${N(v)}`] }; });
   addT(EX, (R, lvl) => { const n = R.int(2, [0, 4, 6, 8][lvl]); const a = pw(10, n);
     return { q:`Write ${N(Math.pow(10, n))} as a power of 10.`, kind:'choice', a, choices:choose(a, [pw(10, n + 1), pw(10, n - 1), pw(n, 10)]), hint:'Count the zeros.',
       steps:[`${N(Math.pow(10, n))} has ${n} zeros.`, `So it is 10 multiplied ${n} times.`, `Answer: ${a}`] }; });
   addT(EX, (R, lvl) => { const b = R.int(2, 9), e = R.int(3, [0, 4, 5, 7][lvl]); const a = pw(b, e);
-    return { q:`Write in exponent form:  ${mulOut(b, e)}`, kind:'choice', a, choices:choose(a, [b !== e ? pw(e, b) : pw(b, e + 1), N(b * e), `${b} × ${e}`, pw(b, e - 1)]),
+    // a choice with the key's value (4² beside 2⁴) is a second right answer, so it goes and the next one moves up
+    return { q:`Write in exponent form:  ${mulOut(b, e)}`, kind:'choice', a, choices:choose(a, [b !== e ? [pw(e, b), Math.pow(e, b)] : [pw(b, e + 1), Math.pow(b, e + 1)], [N(b * e), b * e], [`${b} × ${e}`, b * e], [pw(b, e - 1), Math.pow(b, e - 1)]].filter(x => x[1] !== Math.pow(b, e)).map(x => x[0])),
       hint:'The base is the number being multiplied. The exponent counts how many times.', steps:[`The number being multiplied is ${b}: that is the base.`, `Count them: ${e} times. That is the exponent.`, `Answer: ${a}`] }; });
   addT(EX, (R, lvl) => { const b = R.int(2, 9), e = R.int(2, [0, 4, 5, 6][lvl]); if (b === e) return null; const a = mulOut(b, e);
-    return { q:`Which means the same as ${pw(b, e)}?`, kind:'choice', a, choices:choose(a, [`${b} × ${e}`, mulOut(e, b), Array(e).fill(b).join(' + ')]),
+    return { q:`Which means the same as ${pw(b, e)}?`, kind:'choice', a, choices:choose(a, [`${b} × ${e}`, Math.pow(e, b) === Math.pow(b, e) ? mulOut(b, e + 1) : mulOut(e, b), Array(e).fill(b).join(' + ')]),   // 4 × 4 is 2⁴ too
       hint:'The exponent tells how many times the base is written in the multiplication.', steps:[`The base is ${b}. The exponent is ${e}.`, `So write ${b} as a factor ${e} times: ${a}`, `Answer: ${a}`] }; });
   addT(EX, (R, lvl) => { const b = R.int(2, 15), e = R.int(2, 9); if (b === e) return null;
     return { q:`In ${pw(b, e)}, what is the BASE?`, kind:'num', a:b, hint:'The base is the big number on the bottom. The exponent is the small raised number.',
       steps:[`${pw(b, e)}: the big number is ${b} and the small raised number is ${e}.`, `The base (the number being multiplied) is ${b}.`] }; });
   addT(EX, (R, lvl) => { const b = R.int(2, 15), e = R.int(2, 9); if (b === e) return null;
     return { q:`In ${pw(b, e)}, what is the EXPONENT?`, kind:'num', a:e, hint:'The exponent is the small number up high. It counts how many times the base is multiplied.',
-      steps:[`${pw(b, e)}: the small raised number is ${e}.`, `So the exponent is ${e}: multiply ${b} by itself ${e} times.`] }; });
+      steps:[`${pw(b, e)}: the small raised number is ${e}.`, `So the exponent is ${e}: ${b} is used as a factor ${e} times.`] }; });
   addT(EX, (R, lvl) => { const nm = R.pick(NAMES); const [b, e, v] = bePair(R, lvl); if (b * e === v) return null;
     return { q:`${nm} says ${pw(b, e)} = ${b * e}. That is not right. What is ${pw(b, e)} really?`, kind:'num', a:v, hint:`${nm} multiplied ${b} × ${e}. An exponent means multiply the base by ITSELF.`,
       steps:[`${nm} did ${b} × ${e} = ${b * e}. That is the common mistake!`, ...evSteps(b, e)] }; });
@@ -495,7 +513,8 @@
       hint:`Keep multiplying by ${b} and count how many ${b}'s it takes to reach ${N(v)}.`,
       steps:[`Multiply ${b}'s and count: ${Array.from({ length:e }, (_, i) => `${pw(b, i + 1)} = ${N(Math.pow(b, i + 1))}`).join(', ')}`, `It takes ${e} ${b}'s to make ${N(v)}.`, `The exponent is ${e}.`] }; });
   addT(EX, (R, lvl) => { const e = R.int(2, 3), b = R.int(2, [0, 6, 9, 12][lvl]); const v = Math.pow(b, e);
-    return { q:`What number goes in the box?   ☐${sup(e)} = ${N(v)}`, kind:'num', a:b, hint:`Which number, multiplied by itself ${e} times, makes ${N(v)}?`,
+    // with ☐², −b fits too: the question asks for the positive one
+    return { q:`What ${e === 2 ? 'positive ' : ''}number goes in the box?   ☐${sup(e)} = ${N(v)}`, kind:'num', a:b, hint:e === 2 ? `Which number times itself makes ${N(v)}?` : `Which number, used as a factor ${e} times (☐ × ☐ × ☐), makes ${N(v)}?`,
       steps:[`☐${sup(e)} means ☐ × ☐${e === 3 ? ' × ☐' : ''}.`, `Try ${b}: ${mulOut(b, e)} = ${N(v)} ✓`, `The base is ${b}.`] }; });
   addT(EX, (R, lvl) => { const n = R.int(2, [0, 3, 5, 6][lvl]), m = R.int(2, 9); const r = m * Math.pow(10, n);
     return { q:`What is ${m} × ${pw(10, n)}?`, kind:'num', a:r, hint:'Find the power of 10 first. Then multiplying by it just adds zeros.',
@@ -521,7 +540,7 @@
     return { q:`What is ${b} ${cube ? 'cubed' : 'squared'}?`, kind:'num', a:v, hint:`"${cube ? 'Cubed' : 'Squared'}" means to the power of ${cube ? 3 : 2}.`,
       steps:[`${b} ${cube ? 'cubed' : 'squared'} = ${pw(b, cube ? 3 : 2)}`, ...evSteps(b, cube ? 3 : 2).slice(1)] }; });
   addT(EX, (R, lvl) => { const b = R.int(2, 9), e = R.int(3, 9); if (b === e) return null; const a = pw(b, e);
-    return { q:`Which shows "${b} to the ${ORD[e]} power"?`, kind:'choice', a, choices:choose(a, [pw(e, b), `${b} × ${e}`, `${e} × ${e}`]), hint:'The first number is the base. The power is the exponent.',
+    return { q:`Which shows "${b} to the ${ORD[e]} power"?`, kind:'choice', a, choices:choose(a, [[pw(e, b), Math.pow(e, b)], [`${b} × ${e}`, b * e], [`${e} × ${e}`, e * e], [pw(b, e + 1), Math.pow(b, e + 1)], [pw(e, e), Math.pow(e, e)]].filter(x => x[1] !== Math.pow(b, e)).map(x => x[0])), hint:'The first number is the base. The power is the exponent.',
       steps:[`"${b} to the ${ORD[e]} power": the base is ${b} and the exponent is ${e}.`, `Answer: ${a}`] }; });
   addT(EX, (R, lvl) => { const n = R.int(2, [0, 5, 7, 10][lvl]);
     return { q:`How many zeros are there when you write ${pw(10, n)} as a regular number?`, kind:'num', a:n, hint:'The exponent on 10 tells how many zeros.',
@@ -547,8 +566,8 @@
   // Perfect squares: the skill this child finds hardest. Calm, explicit steps; facts keyed 'sq' + n².
   const sqMax = l => [0, 12, 15, 20][l];
   const isSq = n => n >= 0 && Number.isInteger(Math.sqrt(n));
-  function nonSq(R, lo, hi){ for (let g = 0; g < 200; g++){ const n = R.int(lo, hi); if (!isSq(n)) return n; } return lo + 1 === 4 ? 5 : 2; }
-  function squaresList(k){ return Array.from({ length:k }, (_, i) => `${i + 1}×${i + 1}=${(i + 1) * (i + 1)}`).join(', '); }
+  function nonSq(R, lo, hi){ for (let g = 0; g < 200; g++){ const n = R.int(lo, hi); if (!isSq(n)) return n; }
+    for (let n = lo; n <= hi; n++) if (!isSq(n)) return n; throw new Error(`no non-square from ${lo} to ${hi}`); }
   function rootTry(A, s){ const L = [`√${A} asks: what number times ITSELF makes ${A}?`];
     if (s > 2) L.push(`Try ${s - 1}: ${s - 1} × ${s - 1} = ${(s - 1) * (s - 1)}. Too small.`);
     L.push(`Try ${s}: ${s} × ${s} = ${A} ✓`); L.push(`√${A} = ${s}`); return L; }
@@ -556,11 +575,11 @@
   const SQ = [];
   addT(SQ, (R, lvl) => { const n = R.int(1, sqMax(lvl));
     return { q:`What is ${pw(n, 2)}?`, kind:'num', a:n * n, fact:'sq' + n * n, model:arr(n), hint:`${pw(n, 2)} means ${n} × ${n}. Picture a square with ${n} on each side.`,
-      steps:[`${pw(n, 2)} means ${n} × ${n} (NOT ${n} × 2).`, `${n} × ${n} = ${n * n}`, `${pw(n, 2)} = ${n * n}`] }; });
+      steps:[`${pw(n, 2)} means ${n} × ${n}${n === 2 ? '' : ` (NOT ${n} × 2)`}.`, `${n} × ${n} = ${n * n}`, `${pw(n, 2)} = ${n * n}`] }; });
   addT(SQ, (R, lvl) => { const n = R.int(1, sqMax(lvl));
     return { q:`What is √${n * n}?`, kind:'num', a:n, fact:'sq' + n * n, model:arr(n), hint:`√${n * n} asks: what number times ITSELF makes ${n * n}?`, steps:rootTry(n * n, n) }; });
-  addT(SQ, (R, lvl) => { const n = R.int(2, sqMax(lvl));
-    return { q:`What number times itself equals ${n * n}?`, kind:'num', a:n, fact:'sq' + n * n, hint:'Think of your times tables: which number times the SAME number gives this?', steps:rootTry(n * n, n) }; });
+  addT(SQ, (R, lvl) => { const n = R.int(2, sqMax(lvl));   // "positive": −n times itself is n² too
+    return { q:`What positive number times itself equals ${n * n}?`, kind:'num', a:n, fact:'sq' + n * n, hint:'Think of your times tables: which number times the SAME number gives this?', steps:rootTry(n * n, n) }; });
   addT(SQ, (R, lvl) => { const n = R.int(2, sqMax(lvl));
     return { q:`${n} squared is what number?`, kind:'num', a:n * n, fact:'sq' + n * n, hint:`"Squared" means multiply the number by itself.`, steps:[`${n} squared = ${pw(n, 2)} = ${n} × ${n}`, `${n} × ${n} = ${n * n}`] }; });
   addT(SQ, (R, lvl) => { const s = R.int(2, Math.min(10, sqMax(lvl)));
@@ -569,7 +588,7 @@
   addT(SQ, (R, lvl) => { const k = R.int(2, sqMax(lvl)), a = k * k; const ds = [a + 1, a - 2, 2 * k, a + k, a - 1].filter(x => x > 1 && !isSq(x)).map(N);
     return { q:'Which number is a perfect square?', kind:'choice', a:N(a), choices:choose(N(a), R.shuffle(ds)), hint:'A perfect square is a whole number times ITSELF, like 3 × 3 = 9.',
       steps:[`Check: ${k} × ${k} = ${a}, so ${a} is a perfect square.`, 'The others are not any whole number times itself.', `Answer: ${a}`] }; });
-  addT(SQ, (R, lvl) => { const m = sqMax(lvl); const ks = distinct(R, 3, 2, m); if (!ks) return null; let x = nonSq(R, 5, m * m); if (ks.some(k => k * k === x)) return null;
+  addT(SQ, (R, lvl) => { const m = sqMax(lvl); const ks = distinct(R, 3, 2, m); if (!ks) return null; const x = nonSq(R, 5, m * m);
     return { q:'Which number is NOT a perfect square?', kind:'choice', a:N(x), choices:[N(x), ...ks.map(k => N(k * k))], hint:'Find a whole number that times itself makes each one. One of them has no such number.',
       steps:[...ks.map(k => `${k * k} = ${k} × ${k} ✓`), `${x} is between ${Math.floor(Math.sqrt(x)) ** 2} and ${Math.ceil(Math.sqrt(x)) ** 2}, so no whole number times itself makes it.`, `Answer: ${x}`] }; });
   addT(SQ, (R, lvl) => { const n = nonSq(R, 3, [0, 99, 224, 399][lvl]); const lo = Math.floor(Math.sqrt(n)), hi = lo + 1; const a = `${lo} and ${hi}`; const half = Math.floor(n / 2);
@@ -601,11 +620,11 @@
     return { q:`${nm} says √${A} = ${A / 2}, because ${A} ÷ 2 = ${A / 2}. What is √${A} really?`, kind:'num', a:s, fact:'sq' + A, hint:'A square root is NOT dividing by 2. It is the number that times ITSELF makes ' + A + '.',
       steps:[`Check ${nm}'s answer: ${A / 2} × ${A / 2} = ${(A / 2) * (A / 2)}, not ${A}. So it is wrong.`, ...rootTry(A, s).slice(1)] }; });
   addT(SQ, (R, lvl) => { const s = R.int(2, sqMax(lvl)); const u = R.pick(['in', 'cm', 'ft', 'm']);
-    return { q:`A square has sides of ${s} ${u}. What is its area?`, kind:'num', a:s * s, unit:u + '²', fact:'sq' + s * s, model:{ type:'rect', w:s, h:s, unit:u, grid:s <= 10, labels:true },
-      hint:'Area of a square = side × side.', steps:[`Area = side × side = ${s} × ${s}`, `${s} × ${s} = ${s * s}`, `The area is ${s * s} square ${u} (${s * s} ${u}²).`] }; });
+    return { q:`A square has sides of ${s} ${SWL[u]}. What is its area?`, kind:'num', a:s * s, unit:u + '²', fact:'sq' + s * s, model:{ type:'rect', w:s, h:s, unit:u, grid:s <= 10, labels:true },
+      hint:'Area of a square = side × side.', steps:[`Area = side × side = ${s} × ${s}`, `${s} × ${s} = ${s * s}`, `The area is ${s * s} ${SWA[u]} (${s * s} ${u}²).`] }; });
   addT(SQ, (R, lvl) => { const s = R.int(2, sqMax(lvl)), A = s * s; const u = R.pick(['in', 'cm', 'ft', 'm']);
-    return { q:`A square has an area of ${A} square ${u}. How long is each side?`, kind:'num', a:s, unit:u, fact:'sq' + A, hint:`Area = side × side. Which number times itself is ${A}?`,
-      steps:['A square has 4 equal sides, and area = side × side.', ...rootTry(A, s).slice(1, -1), `Each side is ${s} ${u}.`] }; });
+    return { q:`A square has an area of ${A} ${SWA[u]}. How long is each side?`, kind:'num', a:s, unit:u, fact:'sq' + A, hint:`Area = side × side. Which number times itself is ${A}?`,
+      steps:['A square has 4 equal sides, and area = side × side.', ...rootTry(A, s).slice(1, -1), `Each side is ${s} ${SWL[u]}.`] }; });
   addT(SQ, (R, lvl) => { const v = distinct(R, 3, 2, sqMax(lvl)); if (!v) return null; const vals = [v[0], v[1], v[2] * v[2]]; if (new Set(vals).size < 3) return null;
     const lab = [`√${v[0] * v[0]}`, N(v[1]), pw(v[2], 2)]; const idx = [0, 1, 2].sort((i, j) => vals[i] - vals[j]); const a = idx.map(i => lab[i]).join(', ');
     const ds = [[...idx].reverse(), [idx[1], idx[0], idx[2]], [idx[0], idx[2], idx[1]], [idx[2], idx[0], idx[1]]].map(o => o.map(i => lab[i]).join(', '));
@@ -662,7 +681,7 @@
     { thing:'kitchen floor', u:'ft', what:'tile', side:'side' },
     { thing:'lawn', u:'yd', what:'new grass sod', side:'side' },
     { thing:'tablecloth', u:'in', what:'fabric', side:'side' },
-    { thing:'game board', u:'cm', what:'paper to cover it', side:'side' },
+    { thing:'game board', u:'cm', what:'paper', side:'side' },
     { thing:'classroom rug', u:'ft', what:'rug material', side:'side' },
     { thing:'window', u:'in', what:'glass', side:'side' },
     { thing:'garden bed', u:'m', what:'soil cover', side:'side' }
@@ -680,7 +699,7 @@
   addT(SW, (R, lvl) => { const things = [['garden', 'ft'], ['playground', 'm'], ['rug', 'ft'], ['poster', 'in'], ['field', 'yd'], ['napkin', 'cm'], ['parking lot', 'm'], ['stage', 'ft']];
     const [t, u] = R.pick(things), s = swSide(R, lvl), A = s * s; const nm = R.pick(NAMES);
     return { q:`${nm}'s SQUARE ${t} has an area of ${A} ${SWA[u]}. How long is each side?`, kind:'num', a:s, unit:u, fact:'sq' + A,
-      hint:`Area of a square = side × side. What number times itself is ${A}?`, steps:[draw(A), ...swFind(A, s, u), `Each side is ${s} ${SWL[u]}.`] }; });
+      hint:`Area of a square = side × side. What number times itself is ${A}?`, steps:[draw(A), ...swFind(A, s, u)] }; });
   addT(SW, (R, lvl) => { const who = R.pick([...WHO, R.pick(NAMES)]), s = swSide(R, lvl), A = s * s;
     return { q:`${who} has ${A} tiles. Each tile is 1 foot by 1 foot. ${who} uses ALL the tiles to cover a SQUARE floor with none left over. How long is each side of the room?`, kind:'num', a:s, unit:'ft',
       model:arr(s), hint:`Each tile covers 1 square foot, so the floor's area is ${A} square feet. Which number times itself is ${A}?`,
@@ -703,14 +722,14 @@
       hint:'Find the area first (side × side). Then multiply by the cost of each square foot.', steps:[`Area = ${s} × ${s} = ${A} square feet.`, `Cost = ${A} × $${c} = $${cost}.`] }; });
   addT(SW, (R, lvl) => { const t = R.pick([2, 3]); const k = lvl === 1 ? R.int(2, 4) : lvl === 2 ? R.int(3, 6) : R.int(5, 8); const s = t * k, n = k * k;
     return { q:`A SQUARE patio is ${s} feet on each side. It is covered with square tiles that are ${t} feet on each side. How many tiles are needed?`, kind:'num', a:n, unit:'tiles', model:arr(k),
-      hint:`First find how many tiles fit along one side: ${s} ÷ ${t}. The tiles make a square too!`, steps:[`Along one side: ${s} ÷ ${t} = ${k} tiles.`, `The tiles form a ${k} by ${k} square.`, `${k} × ${k} = ${n} tiles.`] }; });
+      hint:`First find how many tiles fit along one side: ${s} ÷ ${t}. The tiles make a square too!`, steps:[`Along one side: ${s} ÷ ${t} = ${k} tiles.`, `The tiles form ${aan(k)} ${k} by ${k} square.`, `${k} × ${k} = ${n} tiles.`] }; });
   addT(SW, (R, lvl) => { const [n1, n2] = two(R); const s1 = swSide(R, lvl), s2 = swSide(R, lvl); const A1 = s1 * s1, A2 = s2 * s2;
     const a = A1 > A2 ? `${n1}'s` : A1 < A2 ? `${n2}'s` : 'They are the same';
     return { q:`${n1}'s SQUARE garden has an area of ${A1} square feet. ${n2}'s SQUARE garden has sides of ${s2} feet. Whose garden is bigger?`, kind:'choice', a, choices:[`${n1}'s`, `${n2}'s`, 'They are the same'],
       hint:'Compare the same kind of measurement: find the area of the second garden, or the side of the first.', steps:[`${n1}'s garden: ${A1} square feet.`, `${n2}'s garden: ${s2} × ${s2} = ${A2} square feet.`, `Answer: ${a}`] }; });
   addT(SW, (R, lvl) => { const s1 = swSide(R, lvl); let s2 = swSide(R, lvl); if (s1 === s2) return null; const big = Math.max(s1, s2), sm = Math.min(s1, s2);
     return { q:`SQUARE garden A has an area of ${s1 * s1} square feet. SQUARE garden B has an area of ${s2 * s2} square feet. How many feet longer is a side of the bigger garden?`, kind:'num', a:big - sm, unit:'ft',
-      hint:'Find the side of each garden with a square root. Then subtract the sides.', steps:[`Garden A: √${s1 * s1} = ${s1} ft per side.`, `Garden B: √${s2 * s2} = ${s2} ft per side.`, `${big} − ${sm} = ${big - sm} feet longer.`] }; });
+      hint:'Find the side of each garden with a square root. Then subtract the sides.', steps:[`Garden A: √${s1 * s1} = ${s1} ft per side.`, `Garden B: √${s2 * s2} = ${s2} ft per side.`, `${big} − ${sm} = ${big - sm} ${feet(big - sm)} longer.`] }; });
   const FORM = [['A marching band has', 'members standing', 'members'], ['A teacher sets up', 'chairs', 'chairs'], ['A farmer plants', 'apple trees in an orchard', 'trees'], ['A baker puts', 'cupcakes on a tray', 'cupcakes'], ['A sheet holds', 'stamps', 'stamps'], ['A coach lines up', 'students for a photo', 'students']];
   addT(SW, (R, lvl) => { const f = R.pick(FORM), s = swSide(R, lvl), A = s * s;
     return { q:`${f[0]} ${A} ${f[1]} in a SQUARE, with the same number in every row and every column. How many ${f[2]} are in each row?`, kind:'num', a:s, fact:'sq' + A, model:arr(s),
@@ -723,7 +742,7 @@
     return { q:`A SQUARE garden is ${s} feet on each side. ${R.pick(NAMES)} makes a new square garden with sides TWICE as long. What is the area of the new garden?`, kind:'num', a:B, unit:'ft²',
       hint:'First double the side. Then find side × side.', steps:[`New side: 2 × ${s} = ${2 * s} feet.`, `New area: ${2 * s} × ${2 * s} = ${B} square feet.`, `(That is 4 times the old area of ${A}!)`] }; });
   addT(SW, (R, lvl) => { let n; do { n = R.int(lvl === 1 ? 10 : 30, lvl === 1 ? 99 : lvl === 2 ? 224 : 399); } while (isSq(n)); const lo = Math.floor(Math.sqrt(n)), hi = lo + 1; const a = `between ${lo} and ${hi} feet`;
-    return { q:`A SQUARE patio has an area of ${n} square feet. About how long is each side?`, kind:'choice', a, choices:choose(a, [`between ${lo - 1} and ${lo} feet`, `between ${hi} and ${hi + 1} feet`, `about ${Math.round(n / 4)} feet`]),
+    return { q:`A SQUARE patio has an area of ${n} square feet. About how long is each side?`, kind:'choice', a, choices:choose(a, [`between ${lo - 1} and ${lo} feet`, `between ${hi} and ${hi + 1} feet`, `about ${Math.round(n / 2)} feet`]),
       hint:`${n} is not a perfect square. Find the perfect squares just below and above it.`, steps:[`${lo} × ${lo} = ${lo * lo} and ${hi} × ${hi} = ${hi * hi}.`, `${n} is between them, so the side is between ${lo} and ${hi} feet.`] }; });
   const NEED = [['put a fence around a square yard', 'perimeter'], ['buy carpet for a square room', 'area'], ['sew lace around a square pillow', 'perimeter'], ['cover a square floor with tiles', 'area'],
     ['paint a square wall', 'area'], ['put a frame around a square picture', 'perimeter'], ['spread grass seed on a square lawn', 'area'], ['tie a ribbon around the edge of a square box lid', 'perimeter'],
@@ -749,10 +768,10 @@
     return { q:`${nm} has ${F} feet of fencing. ${nm} fences all the way around a SQUARE dog pen with an area of ${A} square feet. How many feet of fencing are left over?`, kind:'num', a:F - P4, unit:'ft',
       hint:'Find the side, then the perimeter. Subtract it from the fencing ' + nm + ' has.', steps:[...swFind(A, s, 'ft'), `Perimeter: 4 × ${s} = ${P4} feet.`, `Left over: ${F} − ${P4} = ${F - P4} feet.`] }; });
   addT(SW, (R, lvl) => { const s = swSide(R, lvl), k = R.int(1, 5); const A = s * s, B = (s + k) * (s + k);
-    return { q:`A SQUARE garden has an area of ${A} square feet. Each side is made ${k} ${plural(k, 'foot').replace('foots', 'feet')} longer. What is the new area?`, kind:'num', a:B, unit:'ft²',
+    return { q:`A SQUARE garden has an area of ${A} square feet. Each side is made ${k} ${feet(k)} longer. What is the new area?`, kind:'num', a:B, unit:'ft²',
       hint:'Find the old side first. Add to it. Then multiply the new side by itself.', steps:[...swFind(A, s, 'ft'), `New side: ${s} + ${k} = ${s + k} feet.`, `New area: ${s + k} × ${s + k} = ${B} square feet.`] }; });
-  addT(SW, (R, lvl) => { const k = R.pick([8, 8, 6, 10, 9]); const n = k * k; const g = R.pick(['checkerboard', 'game board', 'floor of tiles', 'pegboard']);
-    return { q:`A SQUARE ${g} has ${k} small squares along each side. How many small squares are on the whole board?`, kind:'num', a:n, fact:'sq' + n, model:arr(k),
+  addT(SW, (R, lvl) => { const k = R.pick([8, 8, 6, 10, 9]); const n = k * k; const [g, whole] = R.pick([['checkerboard', 'board'], ['game board', 'board'], ['floor of tiles', 'floor'], ['pegboard', 'board']]);
+    return { q:`A SQUARE ${g} has ${k} small squares along each side. How many small squares are on the whole ${whole}?`, kind:'num', a:n, fact:'sq' + n, model:arr(k),
       hint:'Rows × columns, and in a square they are the same.', steps:[`${k} rows of ${k} squares: ${k} × ${k}`, `= ${n} small squares.`] }; });
 
   M['g5.sqword'] = { name:'Square roots in real life', unit:'g5u5', gen(R, lvl){ return run(R, lvl, SW); } };
@@ -762,10 +781,11 @@
   const AV = [];
   addT(AV, (R, lvl) => { const n = R.chance(0.7) ? -R.int(1, avL(lvl)) : R.int(1, avL(lvl));
     return { q:`What is |${N(n)}|?`, kind:'num', a:Math.abs(n), model:nlAuto([{ x:n, label:N(n) }], []), hint:'Absolute value is the DISTANCE from zero. Distance is never negative.',
-      steps:[`|${N(n)}| means: how far is ${N(n)} from 0?`, `${N(n)} is ${Math.abs(n)} units from 0.`, `|${N(n)}| = ${Math.abs(n)}`] }; });
+      steps:[`|${N(n)}| means: how far is ${N(n)} from 0?`, `${N(n)} is ${Math.abs(n)} ${plural(n, 'unit')} from 0.`, `|${N(n)}| = ${Math.abs(n)}`] }; });
   addT(AV, (R, lvl) => { const n = rnz(R, -avL(lvl), avL(lvl));
-    return { q:`What is the opposite of ${N(n)}?`, kind:'num', a:-n, model:nlv([n, -n]), hint:'Opposites are the same distance from zero, on the other side.',
-      steps:[`${N(n)} is ${Math.abs(n)} units ${n < 0 ? 'left' : 'right'} of 0.`, 'Go the same distance on the other side of 0.', `The opposite of ${N(n)} is ${N(-n)}.`] }; });
+    // the picture shows the given number only: the line is sized for its opposite, which is not marked
+    return { q:`What is the opposite of ${N(n)}?`, kind:'num', a:-n, model:nlAuto([{ x:n, label:N(n) }], [-n]), hint:'Opposites are the same distance from zero, on the other side.',
+      steps:[`${N(n)} is ${Math.abs(n)} ${plural(n, 'unit')} ${n < 0 ? 'left' : 'right'} of 0.`, 'Go the same distance on the other side of 0.', `The opposite of ${N(n)} is ${N(-n)}.`] }; });
   addT(AV, (R, lvl) => { const n = rnz(R, -avL(lvl), avL(lvl));
     return { q:`What is −|${N(n)}|?`, kind:'num', a:-Math.abs(n), hint:'Do the absolute value first. Then the − sign outside makes it the opposite.',
       steps:[`Inside first: |${N(n)}| = ${Math.abs(n)}`, `The − sign outside means "the opposite of": −${Math.abs(n)}`, `Answer: ${N(-Math.abs(n))}`] }; });
@@ -777,7 +797,7 @@
     return { q:`Which number is ${far ? 'FARTHEST from' : 'CLOSEST to'} zero?   ${v.map(N).join(',   ')}`, kind:'choice', a, choices:choose(a, [trick, ...v.map(N)]), model:nlv(v),
       hint:'Compare absolute values. Ignore the sign and look at the size.', steps:[`Absolute values: ${v.map(x => `|${N(x)}| = ${Math.abs(x)}`).join(', ')}`, `The ${far ? 'biggest' : 'smallest'} distance is ${t}.`, `Answer: ${a}`] }; });
   addT(AV, (R, lvl) => { const k = R.int(2, avL(lvl) / 2); const a = `${k} and ${N(-k)}`;
-    return { q:`Which pair of numbers BOTH have an absolute value of ${k}?`, kind:'choice', a, choices:choose(a, [`${k} and 0`, `${N(-k)} and ${N(-2 * k)}`, `${2 * k} and ${N(-2 * k)}`]), model:nlv([-k, k]),
+    return { q:`Which pair of numbers BOTH have an absolute value of ${k}?`, kind:'choice', a, choices:choose(a, [`${k} and 0`, `${N(-k)} and ${N(-2 * k)}`, `${2 * k} and ${N(-2 * k)}`]), model:nlAuto([], [-k, k]),
       hint:'Which numbers are exactly that many steps from 0? Look both ways!', steps:[`Absolute value ${k} means ${k} units from 0.`, `${k} units right of 0 is ${k}. ${k} units left of 0 is ${N(-k)}.`, `Both: ${a}`] }; });
   addT(AV, (R, lvl) => { const d = R.int(2, avL(lvl) / 2);
     return { q:`It is ${N(-d)}°F outside. How many degrees below zero is that?`, kind:'num', a:d, unit:'°F', model:nlAuto([{ x:-d, label:N(-d) }, { x:0, label:'0' }], []),
@@ -792,22 +812,27 @@
     const x = kind === 'abs' ? Math.abs(a) : a, y = Math.abs(b); const sym = x < y ? '<' : x > y ? '>' : '='; const left = kind === 'abs' ? `|${N(a)}|` : N(a);
     return { q:`Which symbol makes this true?   ${left}  ☐  |${N(b)}|`, kind:'choice', a:sym, choices:['<', '>', '='], hint:'Find the value of any absolute value first. Then compare.',
       steps:[...(kind === 'abs' ? [`|${N(a)}| = ${x}`] : []), `|${N(b)}| = ${y}`, `Compare ${N(x)} and ${y}: ${N(x)} ${sym} ${y}`, `So ${left} ${sym} |${N(b)}|`] }; });
-  addT(AV, (R, lvl) => { const d = R.int(5, avL(lvl)), h = R.int(5, avL(lvl) + 10);
+  addT(AV, (R, lvl) => { const d = R.int(5, avL(lvl)), h = R.int(5, Math.min(100, avL(lvl) + 10));
     return { q:`A diver is at ${N(-d)} feet. A bird flies at ${h} feet above sea level, right above the diver. How far apart are they?`, kind:'num', a:d + h, unit:'ft',
       model:nlAuto([{ x:-d, label:'diver' }, { x:0, label:'sea' }, { x:h, label:'bird' }], []), hint:'They are on opposite sides of 0. Find each distance from 0, then add.',
       steps:[`Diver to sea level: |${N(-d)}| = ${d} ft`, `Sea level to bird: ${h} ft`, `Opposite sides of 0, so add: ${d} + ${h} = ${d + h}`, `They are ${d + h} feet apart.`] }; });
-  addT(AV, (R, lvl) => { const k = R.int(2, avL(lvl) / 2); const t = R.int(0, 4); let st, ok;
+  addT(AV, (R, lvl) => { const k = R.int(2, avL(lvl) / 2); const t = R.int(0, 4); let st, ok, j = 0;
     if (t === 0){ st = `|${N(-k)}| = ${N(-k)}`; ok = false; } else if (t === 1){ st = `|${N(-k)}| = ${k}`; ok = true; } else if (t === 2){ st = `|${k}| = |${N(-k)}|`; ok = true; }
-    else if (t === 3){ const j = R.int(1, k - 1); st = `|${N(-k)}| < |${j}|`; ok = false; } else { const j = R.int(1, k - 1); st = `${N(-k)} < ${N(-j)}`; ok = true; }
+    else if (t === 3){ j = R.int(1, k - 1); st = `|${N(-k)}| < |${j}|`; ok = false; } else { j = R.int(1, k - 1); st = `${N(-k)} < ${N(-j)}`; ok = true; }
     const a = ok ? 'True' : 'False';
-    return { q:`True or false?   ${st}`, kind:'choice', a, choices:['True', 'False'], hint:'Absolute value is distance from 0, so it is never negative.',
-      steps:[`Work out each side: ${st.replace(/\|([^|]+)\|/g, (m, x) => m + ' = ' + Math.abs(+x.replace(MS, '-')))}`, `The statement is ${a.toLowerCase()}.`] }; });
+    // each side is worked out on its own line: one chain through the statement ("|−2| = 2 = −2") says something false
+    const steps = t === 4 ? ['There is no absolute value here, so compare the numbers on a number line.', `${N(-k)} is farther LEFT than ${N(-j)}, so ${N(-k)} is less.`]
+      : t === 3 ? [`Left side: |${N(-k)}| = ${k}.`, `Right side: |${j}| = ${j}.`, `${k} is greater than ${j}, not less.`]
+      : [`Left side: |${t === 2 ? k : N(-k)}| = ${k}.`, t === 2 ? `Right side: |${N(-k)}| = ${k}.` : `Right side: ${t === 0 ? N(-k) : k}.`, t === 0 ? `${k} and ${N(-k)} are not equal.` : `Both sides are ${k}.`];
+    return { q:`True or false?   ${st}`, kind:'choice', a, choices:['True', 'False'], hint:t === 4 ? 'On a number line, the number farther LEFT is less.' : 'Absolute value is distance from 0, so it is never negative.',
+      steps:[...steps, `The statement is ${a.toLowerCase()}.`] }; });
   for (const strict of [true, false]) addT(AV, (R, lvl) => { const k = R.int(2, [0, 6, 12, 25][lvl]); const a = strict ? 2 * k - 1 : 2 * k + 1;
     return { q:`How many integers have an absolute value ${strict ? 'LESS THAN' : 'LESS THAN OR EQUAL TO'} ${k}?`, kind:'num', a, hint:'Count from the left side of 0, include 0, then count the right side.',
       steps:[strict ? `They are the integers from ${N(-(k - 1))} to ${k - 1}.` : `They are the integers from ${N(-k)} to ${k}.`, `Negatives: ${strict ? k - 1 : k}. Zero: 1. Positives: ${strict ? k - 1 : k}.`, `Total: ${strict ? k - 1 : k} + 1 + ${strict ? k - 1 : k} = ${a}`] }; });
+  // "k or -k" was the longest choice; half the time a wrong choice that is longer is offered ("10, -10 or 0")
   addT(AV, (R, lvl) => { const k = R.int(1, avL(lvl) / 2); const a = `${k} or ${N(-k)}`;
-    return { q:`|x| = ${k}. What can x be?`, kind:'choice', a, choices:[a, `${k} only`, `${N(-k)} only`, `0 or ${k}`], model:nlv([-k, k]), hint:'Which numbers are exactly ' + k + ' units from 0? There are two!',
-      steps:[`|x| = ${k} means x is ${k} units from 0.`, `Right of 0: ${k}. Left of 0: ${N(-k)}.`, `Answer: ${a}`] }; });
+    return { q:`|x| = ${k}. What can x be?`, kind:'choice', a, choices:[a, `${k} only`, `${N(-k)} only`, R.chance(0.5) ? `0 or ${k}` : `${k}, ${N(-k)} or 0`], model:nlAuto([], [-k, k]), hint:`Which numbers are exactly ${k} ${plural(k, 'unit')} from 0? There are two!`,
+      steps:[`|x| = ${k} means x is ${k} ${plural(k, 'unit')} from 0.`, `Right of 0: ${k}. Left of 0: ${N(-k)}.`, `Answer: ${a}`] }; });
   addT(AV, (R, lvl) => { const [n1, n2] = two(R); const v = distinct(R, 2, 5, avL(lvl) * 2); if (!v) return null; const a = v[0] > v[1] ? n1 : n2;
     return { q:`${n1}'s balance is ${money(-v[0])}. ${n2}'s balance is ${money(-v[1])}. Who owes MORE money?`, kind:'choice', a, choices:[n1, n2],
       hint:'The bigger debt has the bigger absolute value, even though its balance is the lower number.', steps:[`${n1} owes |${N(-v[0])}| = $${v[0]}.`, `${n2} owes |${N(-v[1])}| = $${v[1]}.`, `${a} owes more.`] }; });
@@ -832,11 +857,11 @@
     return { q:`What is |${N(a)} + ${P(b)}|?`, kind:'num', a:Math.abs(s), hint:'Work inside the absolute value bars first, like parentheses. Then take the absolute value.',
       steps:[`Inside first: ${N(a)} + ${P(b)} = ${N(s)}`, `|${N(s)}| = ${Math.abs(s)}`] }; });
   addT(AV, (R, lvl) => { const n = rnz(R, -avL(lvl), avL(lvl)); const ab = Math.abs(n); const a = N(-n);
-    return { q:`Which number has the same absolute value as ${N(n)}?`, kind:'choice', a, choices:choose(a, [N(ab + 1), N(-(ab + 1)), '0', N(ab - 1 || 2 * ab)]), hint:'Same absolute value = same distance from 0.',
-      steps:[`|${N(n)}| = ${ab}.`, `The other number that is ${ab} units from 0 is ${a}.`, `Answer: ${a}`] }; });
+    return { q:`Which number has the same absolute value as ${N(n)}?`, kind:'choice', a, choices:choose(a, [N(ab + 1), N(-(ab + 1)), '0']), hint:'Same absolute value = same distance from 0.',
+      steps:[`|${N(n)}| = ${ab}.`, `The other number that is ${ab} ${plural(ab, 'unit')} from 0 is ${a}.`, `Answer: ${a}`] }; });
   addT(AV, (R, lvl) => { const n = rnz(R, -avL(lvl), avL(lvl));
     return { q:`On a number line, how many units is ${N(n)} from 0?`, kind:'num', a:Math.abs(n), model:nlAuto([{ x:n, label:N(n) }], []), hint:'Count the units from 0 to the number. That count is its absolute value.',
-      steps:[`Count from 0 to ${N(n)}.`, `That is ${Math.abs(n)} units, so |${N(n)}| = ${Math.abs(n)}.`] }; });
+      steps:[`Count from 0 to ${N(n)}.`, `That is ${Math.abs(n)} ${plural(n, 'unit')}, so |${N(n)}| = ${Math.abs(n)}.`] }; });
 
   M['g5.absval'] = { name:'Absolute value & opposites', unit:'g5u2', gen(R, lvl){ return run(R, lvl, AV); } };
 
@@ -864,6 +889,7 @@
       hint: cold ? 'The coldest temperature is the LEAST number: farthest left on the number line.' : 'The warmest temperature is the GREATEST number: farthest right.',
       steps:[`The temperatures are ${t.map(N).join(', ')}.`, `The ${cold ? 'least' : 'greatest'} is ${N(pick)}.`, `${a} was the ${cold ? 'coldest' : 'warmest'}.`] }; });
   addT(IC, (R, lvl) => { const pl = R.shuffle(['a cave', 'a lake bottom', 'a hilltop', 'a valley', 'a mine tunnel', 'a parking garage']).slice(0, 3); const e = distinct(R, 3, -icL(lvl) * 2, icL(lvl)); if (!e || !e.some(x => x < 0)) return null;
+    const h = pl.indexOf('a hilltop'); if (h >= 0 && e[h] <= 0){ const p = e.findIndex(x => x > 0); if (p < 0) return null; [e[h], e[p]] = [e[p], e[h]]; }   // a hilltop is above sea level
     const lo = Math.min(...e); const a = pl[e.indexOf(lo)];
     return { q:`Elevations: ${pl.map((p, i) => `${p} at ${N(e[i])} ft`).join(',  ')}. Which place has the LOWEST elevation?`, kind:'choice', a, choices:pl,
       hint:'Lowest elevation = least number. Negatives are below sea level.', steps:[`Compare ${e.map(N).join(', ')}.`, `The least is ${N(lo)}.`, `Lowest: ${a}`] }; });
@@ -872,7 +898,7 @@
     return { q:`True or false?   ${N(a)} ${sym} ${N(b)}`, kind:'choice', a:ans, choices:['True', 'False'], model:nlv([a, b]), hint:'The number farther RIGHT on the number line is greater.',
       steps:[`${N(a)} is to the ${a < b ? 'left' : 'right'} of ${N(b)}, so ${N(a)} ${a < b ? '<' : '>'} ${N(b)}.`, `The statement is ${ans.toLowerCase()}.`] }; });
   addT(IC, (R, lvl) => { const L = icL(lvl); const a = R.int(-L, L - 4), b = R.int(a + 3, Math.min(L, a + 12)); if (b >= 0 && a >= 0) return null; const x = R.int(a + 1, b - 1);
-    const ds = [a - R.int(1, 3), b + R.int(1, 3), a === 0 ? null : -x, a, b].filter(v => v !== null && (v <= a || v >= b)).map(N);
+    const ds = [a - R.int(1, 3), b + R.int(1, 3), -x, a, b].filter(v => v <= a || v >= b).map(N);
     return { q:`Which number is between ${N(a)} and ${N(b)}?`, kind:'choice', a:N(x), choices:choose(N(x), R.shuffle(ds)), model:nlv([a, b]), hint:'It must be greater than the first number and less than the second.',
       steps:[`Between means: greater than ${N(a)} AND less than ${N(b)}.`, `${N(x)} is to the right of ${N(a)} and to the left of ${N(b)}.`, `Answer: ${N(x)}`] }; });
   addT(IC, (R, lvl) => { const L = icL(lvl); const a = R.int(-L, -2), b = R.int(a + 2, Math.min(L, a + 30)); const n = b - a - 1;
@@ -949,35 +975,36 @@
   addT(IQ, (R, lvl) => { const c = cOf(R, lvl), s = R.pick(SYMS), v = R.int(c - 5, c + 5); const ok = itest(s, v, c); const a = ok ? 'Yes' : 'No';
     return { q:`Is ${N(v)} a solution of  x ${s} ${N(c)}?`, kind:'choice', a, choices:['Yes', 'No'], hint:`Put ${N(v)} in for x. Is it true?`,
       steps:[`Check: ${N(v)} ${s} ${N(c)}?`, `${N(v)} is ${v === c ? 'equal to' : v > c ? 'greater than' : 'less than'} ${N(c)}.`, ok ? 'That makes it true. Yes!' : 'That makes it false. No.'] }; });
+  // min:0 on a row whose quantity cannot be negative (an age, a count, a length): its tested values start at 0
   const WCTX = [
-    { t:k => `You must be at least ${k} inches tall to ride the roller coaster.`, s:'≥', v:'h', k:R => R.int(40, 54) },
-    { t:k => `A suitcase can weigh no more than ${k} pounds.`, s:'≤', v:'w', k:R => R.int(30, 50) },
+    { t:k => `You must be at least ${k} inches tall to ride the roller coaster.`, s:'≥', v:'h', min:0, k:R => R.int(40, 54) },
+    { t:k => `A suitcase can weigh no more than ${k} pounds.`, s:'≤', v:'w', min:0, k:R => R.int(30, 50) },
     { t:k => `The temperature stayed below ${N(k)}°F all night.`, s:'<', v:'t', k:R => R.int(-10, 5) },
-    { t:k => `More than ${k} people came to the game.`, s:'>', v:'p', k:R => R.int(20, 90) },
-    { t:k => `You need a score of at least ${k} points to win a prize.`, s:'≥', v:'s', k:R => R.int(50, 90) },
-    { t:k => `Fewer than ${k} students can fit on the bus.`, s:'<', v:'n', k:R => R.int(30, 60) },
-    { t:k => `Kids may have at most ${k} minutes of screen time.`, s:'≤', v:'m', k:R => R.int(30, 90) },
-    { t:k => `Children younger than ${k} get in free.`, s:'<', v:'a', k:R => R.int(3, 6) },
-    { t:k => `The elevator holds a maximum of ${k} people.`, s:'≤', v:'p', k:R => R.int(8, 15) },
-    { t:k => `You must be older than ${k} to join the club.`, s:'>', v:'a', k:R => R.int(8, 12) },
-    { t:k => `It costs a minimum of $${k} to open a savings account.`, s:'≥', v:'d', k:R => R.int(10, 25) },
-    { t:k => `The speed limit is ${k} mph, so cars may go no faster than that.`, s:'≤', v:'s', k:R => R.pick([25, 30, 35, 45, 55]) },
+    { t:k => `More than ${k} people came to the game.`, s:'>', v:'p', min:0, k:R => R.int(20, 90) },
+    { t:k => `You need a score of at least ${k} points to win a prize.`, s:'≥', v:'s', min:0, k:R => R.int(50, 90) },
+    { t:k => `Fewer than ${k} students can fit on the bus.`, s:'<', v:'n', min:0, k:R => R.int(30, 60) },
+    { t:k => `Kids may have at most ${k} minutes of screen time.`, s:'≤', v:'m', min:0, k:R => R.int(30, 90) },
+    { t:k => `Children younger than ${k} get in free.`, s:'<', v:'a', min:0, k:R => R.int(3, 6) },
+    { t:k => `The elevator holds a maximum of ${k} people.`, s:'≤', v:'p', min:0, k:R => R.int(8, 15) },
+    { t:k => `You must be older than ${k} to join the club.`, s:'>', v:'a', min:0, k:R => R.int(8, 12) },
+    { t:k => `It costs a minimum of $${k} to open a savings account.`, s:'≥', v:'d', min:0, k:R => R.int(10, 25) },
+    { t:k => `The speed limit is ${k} mph, so cars may go no faster than that.`, s:'≤', v:'s', min:0, k:R => R.pick([25, 30, 35, 45, 55]) },
     { t:k => `The pool water must be warmer than ${k}°F.`, s:'>', v:'t', k:R => R.int(75, 82) },
     { t:k => `The low tonight will be at least ${N(k)}°F.`, s:'≥', v:'t', k:R => R.int(-12, -1) },
     { t:k => `The submarine always stays deeper than ${-k} feet below sea level, so its elevation e is below ${N(k)}.`, s:'<', v:'e', k:R => -R.int(10, 60) },
-    { t:k => `A team must have more than ${k} players to play.`, s:'>', v:'p', k:R => R.int(4, 9) }
+    { t:k => `A team must have more than ${k} players to play.`, s:'>', v:'p', min:0, k:R => R.int(4, 9) }
   ];
   const KEY = { '≥':'"at least" or "minimum" means that number or more: ≥', '≤':'"no more than", "at most" or "maximum" means that number or less: ≤', '<':'"below", "fewer than", "younger than" or "less than" means smaller, not equal: <', '>':'"more than", "older than" or "warmer than" means bigger, not equal: >' };
   addT(IQ, (R, lvl) => { const w = R.pick(WCTX), k = w.k(R); const a = `${w.v} ${w.s} ${N(k)}`;
     return { q:`${w.t(k)} Which inequality shows this?`, kind:'choice', a, choices:SYMS.map(s => `${w.v} ${s} ${N(k)}`),
       hint:'Key words: "at least" ≥, "no more than / at most" ≤, "more than" >, "less than / below / fewer than" <.', steps:[KEY[w.s], `So the inequality is ${a}`] }; });
   for (const fits of [true, false]) addT(IQ, (R, lvl) => { const w = R.pick(WCTX), k = w.k(R); const yes = [], no = [];
-    for (let x = k - 6; x <= k + 6; x++) (itest(w.s, x, k) ? yes : no).push(x); if (!yes.length || !no.length) return null;
+    for (let x = w.min === undefined ? k - 6 : Math.max(k - 6, w.min); x <= k + 6; x++) (itest(w.s, x, k) ? yes : no).push(x); if (!yes.length || !no.length) return null;
     const ans = R.pick(fits ? yes : no); let oth = R.shuffle(fits ? no : yes); if (oth.indexOf(k) >= 0) oth = [k, ...oth.filter(x => x !== k)];
     const a = N(ans);
     return { q:`${w.t(k)} Which value of ${w.v} ${fits ? 'FITS' : 'does NOT fit'} the rule?`, kind:'choice', a, choices:choose(a, oth.map(N)),
       hint:'Write the inequality first. Then test each number. Be careful with the number in the rule itself!',
-      steps:[`The rule is ${w.v} ${w.s} ${N(k)}.`, `${N(k)} itself ${isOpen(w.s) ? 'does NOT' : 'DOES'} fit (${isOpen(w.s) ? 'not equal allowed' : 'equal is allowed'}).`, `${a} ${w.s} ${N(k)} is ${fits ? 'true' : 'false'}.`, `Answer: ${a}`] }; });
+      steps:[`The rule is ${w.v} ${w.s} ${N(k)}.`, `${N(k)} itself ${isOpen(w.s) ? 'does NOT' : 'DOES'} fit (${isOpen(w.s) ? 'equal is not allowed' : 'equal is allowed'}).`, `${a} ${w.s} ${N(k)} is ${fits ? 'true' : 'false'}.`, `Answer: ${a}`] }; });
   addT(IQ, (R, lvl) => { const w = R.pick(WCTX), k = w.k(R); const least = isRight(w.s); const ans = w.s === '>' ? k + 1 : w.s === '≥' ? k : w.s === '<' ? k - 1 : k;
     return { q:`${w.t(k)} What is the ${least ? 'LEAST' : 'GREATEST'} integer value of ${w.v} that fits?`, kind:'num', a:ans,
       hint:'Write the inequality. Does it include the number itself, or not?',
@@ -996,7 +1023,7 @@
       steps:[isOpen(s) ? `${N(c)} ${s} ${N(c)} is false, so ${N(c)} does not count.` : `${N(c)} ${s} ${N(c)} is true, so ${N(c)} counts.`, `The ${great ? 'greatest' : 'least'} integer that works is ${N(ans)}.`] }; });
   const FLIP = { '>':'<', '<':'>', '≥':'≤', '≤':'≥' };
   addT(IQ, (R, lvl) => { const c = cOf(R, lvl), s = R.pick(SYMS); const a = `x ${FLIP[s]} ${N(c)}`;
-    return { q:`${N(c)} ${s} x  means the same as which inequality?`, kind:'choice', a, choices:SYMS.map(t => `x ${t} ${N(c)}`), hint:'Read it backward. If the number is greater than x, then x is less than the number.',
+    return { q:`${N(c)} ${s} x  means the same as which inequality?`, kind:'choice', a, choices:SYMS.map(t => `x ${t} ${N(c)}`), hint:`Read it backward. If a number is ${IW[s]} x, then x is ${IW[FLIP[s]]} the number.`,
       steps:[`${N(c)} ${s} x says ${N(c)} is ${IW[s]} x.`, `Turn it around so x is first: the symbol flips to point the same way at the same number.`, `Answer: ${a}`] }; });
   const FIX = ['Use an open circle', 'Use a closed circle', 'Point the arrow the other way', 'Nothing. The graph is correct'];
   addT(IQ, (R, lvl) => { const c = cOf(R, lvl), s = R.pick(SYMS), nm = R.pick(NAMES); const k = R.int(0, 2); let open = isOpen(s), right = isRight(s), a;
@@ -1015,8 +1042,9 @@
     return { q:`Which inequality says "x is ${IW[s]} ${N(c)}"?`, kind:'choice', a, choices:SYMS.map(t => `x ${t} ${N(c)}`), hint:'The open side of < or > faces the bigger number. A line underneath means "or equal to".',
       steps:[`"${IW[s]}" is ${s}.`, `Answer: ${a}`] }; });
   addT(IQ, (R, lvl) => { const c = cOf(R, lvl), s = R.pick(SYMS); const yes = [], no = []; for (let x = c - 6; x <= c + 6; x++) (itest(s, x, c) ? yes : no).push(x);
-    const a = N(R.pick(yes.filter(x => Math.abs(x - c) <= 5))); let oth = R.shuffle(no).filter(x => Math.abs(x - c) <= 5); if (isOpen(s)) oth = [c, ...oth.filter(x => x !== c)];
-    return { q:'Which number is in the shaded part of the graph?', kind:'choice', a, choices:choose(a, oth.map(N)), model:iModel(c, s), hint:'The shaded part is the thick arrow. An open circle means its number is NOT shaded.',
+    const m = iModel(c, s), seen = x => Math.abs(x - c) <= 5 && x >= m.min && x <= m.max;   // only numbers on the drawn part of the line
+    const a = N(R.pick(yes.filter(seen))); let oth = R.shuffle(no).filter(seen); if (isOpen(s)) oth = [c, ...oth.filter(x => x !== c)];
+    return { q:'Which number is in the shaded part of the graph?', kind:'choice', a, choices:choose(a, oth.map(N)), model:m, hint:'The shaded part is the thick arrow. An open circle means its number is NOT shaded.',
       steps:[...graphSteps(c, s), `${a} is on the shaded part.`, `Answer: ${a}`] }; });
   addT(IQ, (R, lvl) => { const c = cOf(R, lvl), s = R.pick(SYMS); const a = isOpen(s) ? 'No' : 'Yes';
     return { q:`Look at the graph. Is ${N(c)} included in the solutions?`, kind:'choice', a, choices:['Yes', 'No'], model:iModel(c, s), hint:'Open circle = not included. Closed (filled) circle = included.',

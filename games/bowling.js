@@ -105,7 +105,7 @@
       anim = requestAnimationFrame(tick);
     };
     // ---- canvas helpers ----
-    K.rr = (cx, x, y, w, h, r) => { r = Math.min(r, w/2, h/2); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); };
+    K.rr = (cx, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w/2, h/2)); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); };
     // glass HUD pill: label (small caps) over a big value. Returns {x, w, cx, cy} so pop-ups can fly to it.
     K.pill = (cx, x, y, label, value, op) => {
       op = op || {}; const h = op.h || 46, fs = op.fs || 24, ic = op.icon || '';
@@ -235,7 +235,7 @@
     let phase = 'menu', nP = 1, players = [], cur = 0, frame = 0, fresh = true, camZ = 0, rollT = 0, passT = -1, resT = 0;
     let popup = null, hintOn = true, drag = null, guide = null, lastResult = null, impCd = 0, firstHit = false, totBump = 0;
     const btrail = [];
-    const setPhase = p => { phase = p; el.dataset.phase = p; };
+    const setPhase = p => { phase = p; };
     const newPlayer = (name, av) => ({name, av, frames: Array.from({length:10}, () => []), run: 0, strikes: 0});
 
     // ---- scoring ----
@@ -373,7 +373,8 @@
     // ---- turn flow ----
     function startGame(n){
       nP = n; players = [newPlayer(api.name || 'You', api.avatar || '🙂')];
-      if (n === 2) players.push(newPlayer('Player 2', '🐼'));
+      // player 2 never wears the child's own avatar (a child who is the panda had two, and the summary shows avatars only)
+      if (n === 2) players.push(newPlayer('Player 2', ['🐼', '🐯', '🐸'].find(a => a !== api.avatar)));
       cur = 0; frame = 0; fresh = true; hintOn = true; rack(); resetBall();
       K.hide(); K.clearFx();
       setPhase('aim'); showPop(n === 2 ? players[0].av + ' ' + players[0].name + "'s turn" : 'Frame 1', C.accent, 1.1, true);
@@ -446,7 +447,9 @@
     // ---- input: swipe ----
     const pt = e => ({x: e.clientX - rect.left, y: e.clientY - rect.top, t: e.timeStamp || performance.now()});
     function down(e){
-      if (phase !== 'aim') return;
+      // Not until the camera is nearly back from the pins: the finger was read through the moving camera, so for the
+      // first half second of a turn where it went down did not decide where the ball started.
+      if (phase !== 'aim' || camZ > 30) return;
       rect = el.getBoundingClientRect(); layout();
       const p = pt(e);
       if (p.y < L.hy + (L.sy0 - L.hy)*0.4) return;
@@ -490,7 +493,9 @@
       setPhase('roll');
     }
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move);
-    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    // a touch the iPad cancels drops the swipe: the ball was rolled, and the roll scored
+    function cancel(e){ if (!drag || e.pointerId !== drag.id) return; drag = null; guide = null; setPhase('aim'); }
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', cancel);
 
     // ---- drawing ----
     function poly(pts, fill){ cx.beginPath(); cx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i].x, pts[i].y); cx.closePath(); cx.fillStyle = fill; cx.fill(); }
@@ -750,7 +755,7 @@
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', size);
       cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move);
-      cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
+      cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', cancel);
       K.destroy();
       el.innerHTML = '';
     };

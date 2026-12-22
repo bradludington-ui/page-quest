@@ -104,7 +104,7 @@
       anim = requestAnimationFrame(tick);
     };
     // ---- canvas helpers ----
-    K.rr = (cx, x, y, w, h, r) => { r = Math.min(r, w/2, h/2); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); };
+    K.rr = (cx, x, y, w, h, r) => { r = Math.max(0, Math.min(r, w/2, h/2)); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); };
     // glass HUD pill: label (small caps) over a big value. Returns {x, w, cx, cy} so pop-ups can fly to it.
     K.pill = (cx, x, y, label, value, op) => {
       op = op || {}; const h = op.h || 46, fs = op.fs || 24, ic = op.icon || '';
@@ -324,7 +324,7 @@
       const W2S = (x, y) => [ox + x*sc, oy + y*sc];
 
       const menu = () => { mode = 'menu'; K.start({how: 'Swipe from the ball toward the goal. 10 shots!', howIcon: '👆'}); };
-      const begin = () => { K.hide(); K.clearFx(); mode = 'play'; shot = 0; goals = 0; results = []; run = 0; el.dataset.goals = 0; resetShot(); };
+      const begin = () => { K.hide(); K.clearFx(); mode = 'play'; shot = 0; goals = 0; results = []; run = 0; resetShot(); };
       const finish = () => {
         mode = 'over';
         const r = api.saveScore(goals) || {};
@@ -377,7 +377,9 @@
       cv.addEventListener('pointerdown', down);
       cv.addEventListener('pointermove', move);
       cv.addEventListener('pointerup', up);
-      cv.addEventListener('pointercancel', up);
+      // a touch the iPad cancels drops the swipe: it shot, and the shot counted as a miss
+      const cancel = e => { if (swipe && e.pointerId === swipe.id){ swipe = null; trail = []; } };
+      cv.addEventListener('pointercancel', cancel);
 
       const rnd2 = (a, b) => a + Math.random()*(b - a);
       const shoot = (Xa, ha, p, bow) => {
@@ -416,7 +418,7 @@
         f.outcome = o;
         const dir = Math.sign(X || 1), bp = P(X, h, D1), [bsx, bsy] = W2S(bp.x, bp.y);
         if (o === 'goal') {
-          goals++; run++; el.dataset.goals = goals; netPush = 1; netX = X; netH = h; f.vx = 0; f.vh = 0; f.vd = 7;
+          goals++; run++; netPush = 1; netX = X; netH = h; f.vx = 0; f.vh = 0; f.vd = 7;
           say(run >= 3 ? 'HAT-TRICK!' : 'GOAL!', '#ffe14d', true); if (!RM) api.confetti(30);
           K.burst(bsx, bsy, 34, {cols: ['#fde047', '#fff', '#4ade80', '#60a5fa', '#f472b6'], shape: 'conf', speed: 420*Math.max(0.6, sc), grav: 380, size: 5*Math.max(0.7, sc), life: 1.1, drag: 1.2});
           K.burst(bsx, bsy, 2, {cols: ['rgba(255,255,255,.9)'], shape: 'ring', speed: 0, grav: 0, size: 14*sc, life: 0.5});
@@ -630,7 +632,7 @@
         timers.forEach(t => clearTimeout(t)); timers.clear();
         window.removeEventListener('resize', size);
         cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move);
-        cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
+        cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', cancel);
         K.destroy();
         el.innerHTML = '';
       };

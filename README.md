@@ -20,8 +20,8 @@ Play: https://bradludington-ui.github.io/page-quest/
 
 Progress is saved on each iPad, in the home-screen app. Nothing is sent anywhere.
 
-## Break Zone
-Opens for the rest of the day once Today's Quest is finished. Fifteen just-for-fun games (no coins, their own best scores): Bowling, Mini Golf, Basketball, Penalty Kicks, Table Hockey, Fishing (with an aquarium), Tower Stacker, Space Dodge, Ring Toss, Roll & Score, Balloon Pop, Drawing Pad, Tic-Tac-Toe, Four in a Row and Checkers. Several can be played by two kids on one iPad. Each game is its own file in `games/` and loads only when opened.
+## Brain Break
+Opens for the rest of the day once Today's Quest is finished. Seventeen just-for-fun games (no coins, their own best scores): Bowling, Mini Golf, Basketball, Penalty Kicks, Baseball, Jousting, Table Hockey, Fishing (with an aquarium), Tower Stacker, Space Dodge, Ring Toss, Roll & Score, Balloon Pop, Drawing Pad, Tic-Tac-Toe, Four in a Row and Checkers. Several can be played by two kids on one iPad. Each game is its own file in `games/` and loads only when opened.
 
 ## Reading growth tools
 - **Today's Quest**: a daily checklist (Fluency Gym, a story or chapter, Memory Vault, plus practice for each focus area a grown-up ticks).
@@ -33,11 +33,17 @@ Opens for the rest of the day once Today's Quest is finished. Fifteen just-for-f
 
 No scores, names or school records are stored in this repository; each child's focus areas are set on their own iPad.
 
-## Lined up with school (November 2026)
-- 3rd grade: folktales, myths and poems ("Ways Characters Shape Stories", figurative language), a water-cycle story, and this month's spelling patterns (long e, long i, compound words) in Syllable Smash and Word Catcher.
-- 5th grade: realistic fiction about character relationships, and true stories tied to landforms and fossils (Mary Anning), Ancient China (Cai Lun) and Ancient India (Aryabhata).
+## Lined up with school
+Each grade's card follows the class newsletters: what the class is studying, tests, spelling lists, library day and school events, updated as the newsletters arrive. Math practice follows the class's math unit, and Info Lab articles match the week's topics.
 
 ## Files
 - `index.html` — the whole game (stories, screens and logic in one file)
+- `math/` — the math question banks, loaded when math opens
+- `games/` — the Brain Break games, one file each
+- `cheer.js` — the celebration scenes
+- `lib/jsQR.js` — reads the reading-report QR codes on a phone
+- `fonts/` — the app's two fonts, with their licence
 - `manifest.webmanifest`, `icons/` — the home-screen icon and full-screen settings
 - `sw.js` — keeps a copy for offline use; always checks for a newer version first
+- `tools/check.mjs` — the checks to run before every release (`node tools/check.mjs`)
+- `HANDOFF.md` — how the app is kept: rules, releases, where things live

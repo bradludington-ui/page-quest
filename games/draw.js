@@ -5,8 +5,6 @@
   window.BreakGames = window.BreakGames || {};
   // ---- Brain Break shared frame: glass HUD pills, title card, end card, juice (same block in every upgraded game) ----
   const HF = '"Baloo 2", "Trebuchet MS", system-ui, sans-serif', TF = '"Lexend", Verdana, system-ui, sans-serif';
-  const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t, rnd = (a, b) => a + Math.random() * (b - a);
-  const easeOut = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3), easeBack = t => { t = clamp(t, 0, 1); const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
   const BB_CSS = `
 .bbf-ov{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:14px;box-sizing:border-box;z-index:20;
   background:radial-gradient(ellipse at 50% 40%,rgba(15,23,42,.25),rgba(2,6,23,.62));touch-action:none;font-family:${TF}}
@@ -52,126 +50,14 @@
 @keyframes bbfPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
 @keyframes bbfStar{from{opacity:0;transform:scale(.2) rotate(-40deg)}to{opacity:1;transform:none}}
 @keyframes bbfShine{from{background-position:0 0}to{background-position:200% 0}}`;
-  const bbEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  // frame(el, api, {accent, accent2, glow}) -> start screen / end card overlay inside el
-  function bbFrame(el, api, theme){
-    theme = theme || {};
-    const st = document.createElement('style'); st.textContent = BB_CSS; el.appendChild(st);
-    const ov = document.createElement('div'); ov.className = 'bbf-ov' + (api.reducedMotion ? ' bbf-rm' : '');
-    ov.style.setProperty('--bbacc', theme.accent || '#ffcf3f'); ov.style.setProperty('--bbacc2', theme.accent2 || '#334155'); ov.style.setProperty('--bbglow', theme.glow || 'rgba(255,207,63,.45)');
-    el.appendChild(ov);
-    let raf = 0, onBtn = null, dead = false;
-    const click = e => { const b = e.target.closest('[data-bb]'); if (b && onBtn) onBtn(b.dataset.bb); };
-    ov.addEventListener('click', click);
-    const F = {
-      el: ov,
-      open: () => ov.style.display !== 'none',
-      hide(){ cancelAnimationFrame(raf); ov.style.display = 'none'; ov.innerHTML = ''; onBtn = null; },
-      start(o){ // {emoji, title, how, icon, bestLabel, onPlay}
-        cancelAnimationFrame(raf);
-        const best = api.best != null ? `<span class="bbf-chip">🏆 <small>Best</small> ${bbEsc(api.best)}${o.bestUnit ? ' ' + bbEsc(o.bestUnit) : ''}</span>` : `<span class="bbf-chip">✨ <small>First game!</small></span>`;
-        ov.innerHTML = `<div class="bbf-card bbf-in"><div class="bbf-hero">${o.emoji}</div><div class="bbf-title">${bbEsc(o.title)}</div>
-          <div class="bbf-how"><span class="ic">${o.icon || '👆'}</span><span>${o.how}</span></div>
-          <div class="bbf-row"><span class="bbf-av" title="${bbEsc(api.name || '')}">${bbEsc(api.avatar || '🙂')}</span>${best}</div>
-          <button type="button" class="bbf-play" data-bb="play">▶ Play</button></div>`;
-        ov.style.display = 'flex'; onBtn = a => { if (a === 'play'){ F.hide(); o.onPlay(); } };
-      },
-      end(o){ // {title, emoji, score, unit, res, stars:[t1,t2,t3] or count, extra, onAgain, lowerBetter}
-        cancelAnimationFrame(raf);
-        const n = typeof o.stars === 'number' ? o.stars : o.stars.filter(t => o.lowerBetter ? o.score <= t : o.score >= t).length;
-        const isBest = o.res && o.res.isBest && (o.score > 0 || o.lowerBetter);
-        ov.innerHTML = `<div class="bbf-card bbf-up">${isBest ? '<div class="bbf-rib">NEW BEST</div>' : ''}
-          <div class="bbf-res">${o.emoji ? o.emoji + ' ' : ''}${bbEsc(o.title)}</div>
-          <div class="bbf-stars">${[0,1,2].map(i => `<span class="bbf-star${i < n ? ' on' : ''}" style="animation-delay:${0.55 + i * 0.22}s">★</span>`).join('')}</div>
-          <div class="bbf-score" data-n="1">0</div><div class="bbf-unit">${bbEsc(o.unit || 'points')}</div>
-          ${isBest ? '<div class="bbf-newbest">🏆 New best!</div>' : ''}
-          <div class="bbf-row"><span class="bbf-av">${bbEsc(api.avatar || '🙂')}</span><span class="bbf-chip">🏆 <small>Best</small> ${bbEsc(o.res ? o.res.best : o.score)}</span></div>
-          ${(o.extra || []).filter(Boolean).map(x => `<div class="bbf-extra">${x}</div>`).join('')}
-          <button type="button" class="bbf-play" data-bb="again">▶ Play again</button></div>`;
-        ov.style.display = 'flex'; onBtn = a => { if (a === 'again'){ F.hide(); o.onAgain(); } };
-        const num = ov.querySelector('[data-n]'), target = o.score;
-        if (api.reducedMotion || !target){ num.textContent = String(target); return; }
-        const t0 = performance.now(), dur = clamp(400 + Math.abs(target) * 8, 600, 1300);
-        const tick = t => { if (dead) return; const k = clamp((t - t0) / dur, 0, 1); num.textContent = String(Math.round(target * easeOut(k))); if (k < 1) raf = requestAnimationFrame(tick); };
-        raf = requestAnimationFrame(tick);
-      },
-      destroy(){ dead = true; cancelAnimationFrame(raf); ov.removeEventListener('click', click); }
-    };
-    return F;
-  }
   // rounded-rect path
-  function bbRR(cx, x, y, w, h, r){ r = Math.min(r, w / 2, h / 2); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
-  // glass HUD pill: small label over a big Baloo number. Returns {x,y,w,h} (for fly-to targets). bump 0..1 scales it up briefly.
-  function bbPill(cx, x, y, label, value, o){
-    o = o || {}; const h = o.h || 50, align = o.align || 'left', bump = o.bump || 0;
-    cx.font = `800 ${Math.round(h * 0.5)}px ${HF}`; const vw = cx.measureText(String(value)).width;
-    cx.font = `700 ${Math.round(h * 0.22)}px ${TF}`; const lw = cx.measureText(label).width;
-    const icon = o.icon || '', iw = icon ? h * 0.62 : 0;
-    const w = Math.max(vw, lw) + h * 0.7 + iw + (o.extraW || 0);
-    const left = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
-    cx.save();
-    if (bump > 0){ const s = 1 + 0.18 * Math.sin(bump * Math.PI); cx.translate(left + w / 2, y + h / 2); cx.scale(s, s); cx.translate(-(left + w / 2), -(y + h / 2)); }
-    cx.fillStyle = o.bg || 'rgba(15,23,42,.55)'; bbRR(cx, left, y, w, h, h / 2); cx.fill();
-    cx.strokeStyle = 'rgba(255,255,255,.15)'; cx.lineWidth = 1; bbRR(cx, left + 0.5, y + 0.5, w - 1, h - 1, h / 2 - 0.5); cx.stroke();
-    cx.textBaseline = 'middle'; cx.textAlign = 'left';
-    let tx = left + h * 0.35;
-    if (icon){ cx.fillStyle = '#fff'; cx.font = `${Math.round(h * 0.46)}px sans-serif`; cx.fillText(icon, tx - 2, y + h / 2 + 1); tx += iw; }
-    cx.fillStyle = 'rgba(255,255,255,.66)'; cx.font = `700 ${Math.round(h * 0.22)}px ${TF}`; cx.fillText(label.toUpperCase(), tx, y + h * 0.27);
-    cx.fillStyle = o.fg || '#fff'; cx.font = `800 ${Math.round(h * 0.5)}px ${HF}`; cx.fillText(String(value), tx, y + h * 0.64);
-    cx.restore();
-    return {x:left, y, w, h};
-  }
-  // juice: capped particles, floating text that can fly to a HUD target, shake, flash, hit pause
-  function bbJuice(api){
-    const RM = !!api.reducedMotion, P = [], T = [];
-    const J = {shakeA:0, flashA:0, flashC:'#fff', pause:0, sx:0, sy:0,
-      burst(x, y, n, o){ o = o || {}; for (let i = 0; i < n && P.length < 150; i++){ const a = (o.a != null ? o.a : 0) + (o.spread != null ? (Math.random() - 0.5) * o.spread : Math.random() * Math.PI * 2), s = rnd(o.min || 80, o.max || 320);
-        P.push({x, y, vx:Math.cos(a) * s, vy:Math.sin(a) * s, g:o.g != null ? o.g : 600, life:rnd(0.45, 0.9) * (o.life || 1), t:0, r:rnd(o.r0 || 2, o.r1 || 5), col:o.cols ? o.cols[(Math.random() * o.cols.length) | 0] : (o.col || '#fff'), kind:o.kind || 'dot', rot:Math.random() * 6, vr:rnd(-10, 10), drag:o.drag || 0}); } },
-      ring(x, y, r, col, life){ if (P.length < 150) P.push({x, y, ring:true, r, col:col || '#fff', life:life || 0.4, t:0}); },
-      text(txt, x, y, o){ o = o || {}; T.push({txt, x, y, x0:x, y0:y, t:0, col:o.col || '#fff', size:o.size || 30, life:o.life || 1.1, to:o.to || null, onArrive:o.onArrive || null, big:!!o.big}); },
-      shake(a){ if (!RM) J.shakeA = Math.max(J.shakeA, a); },
-      flash(a, c){ if (!RM){ J.flashA = Math.max(J.flashA, a); J.flashC = c || '#fff'; } },
-      hitPause(s){ if (!RM) J.pause = Math.max(J.pause, s); },
-      clear(){ P.length = 0; T.length = 0; J.shakeA = J.flashA = J.pause = 0; },
-      count: () => P.length,
-      update(dt){
-        J.shakeA = Math.max(0, J.shakeA - dt * 40); J.sx = J.shakeA ? (Math.random() - 0.5) * J.shakeA : 0; J.sy = J.shakeA ? (Math.random() - 0.5) * J.shakeA : 0;
-        J.flashA = Math.max(0, J.flashA - dt * 3);
-        for (let i = P.length - 1; i >= 0; i--){ const p = P[i]; p.t += dt; if (p.t >= p.life){ P.splice(i, 1); continue; } if (!p.ring){ if (p.drag){ const f = Math.max(0, 1 - p.drag * dt); p.vx *= f; p.vy *= f; } p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt; } }
-        for (let i = T.length - 1; i >= 0; i--){ const q = T[i]; q.t += dt;
-          if (q.to){ const k = clamp((q.t - 0.45) / 0.45, 0, 1); if (k > 0){ const e = k * k; const tx = q.to().x, ty = q.to().y; q.x = lerp(q.x0, tx, e); q.y = lerp(q.y0 - 26, ty, e); } else q.y = q.y0 - easeOut(q.t / 0.45) * 26;
-            if (k >= 1){ if (q.onArrive) q.onArrive(); T.splice(i, 1); } }
-          else { q.y = q.y0 - easeOut(q.t / q.life) * 46; if (q.t >= q.life) T.splice(i, 1); } }
-      },
-      drawParticles(cx){
-        for (const p of P){ const a = 1 - p.t / p.life; cx.globalAlpha = a;
-          if (p.ring){ cx.strokeStyle = p.col; cx.lineWidth = 4 * a + 1; cx.beginPath(); cx.arc(p.x, p.y, p.r * (1 + easeOut(p.t / p.life) * 1.6), 0, 7); cx.stroke(); }
-          else if (p.kind === 'confetti'){ cx.fillStyle = p.col; cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.fillRect(-p.r, -p.r * 0.45, p.r * 2, p.r * 0.9); cx.restore(); }
-          else if (p.kind === 'spark'){ cx.strokeStyle = p.col; cx.lineWidth = p.r * 0.6; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04); cx.stroke(); }
-          else { cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r * (0.5 + a * 0.5), 0, 7); cx.fill(); } }
-        cx.globalAlpha = 1;
-      },
-      drawText(cx){
-        cx.textAlign = 'center'; cx.textBaseline = 'middle';
-        for (const q of T){ const pin = easeBack(q.t / 0.22), fade = q.to ? 1 : clamp((q.life - q.t) / 0.3, 0, 1);
-          const sc = q.to && q.t > 0.45 ? lerp(1, 0.6, clamp((q.t - 0.45) / 0.45, 0, 1)) : pin;
-          cx.save(); cx.globalAlpha = fade; cx.translate(q.x, q.y); cx.scale(sc, sc);
-          cx.font = `800 ${q.size}px ${HF}`; cx.lineJoin = 'round'; cx.lineWidth = q.size * 0.2; cx.strokeStyle = 'rgba(15,23,42,.8)'; cx.strokeText(q.txt, 0, 0);
-          if (q.big){ cx.shadowColor = q.col; cx.shadowBlur = 18; }
-          cx.fillStyle = q.col; cx.fillText(q.txt, 0, 0); cx.restore(); }
-        cx.globalAlpha = 1;
-      },
-      drawFlash(cx, W, H){ if (J.flashA > 0){ cx.globalAlpha = J.flashA * 0.5; cx.fillStyle = J.flashC; cx.fillRect(0, 0, W, H); cx.globalAlpha = 1; } }
-    };
-    return J;
-  }
+  function bbRR(cx, x, y, w, h, r){ r = Math.max(0, Math.min(r, w / 2, h / 2)); cx.beginPath(); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); }
   // offscreen canvas helper (static layers, redrawn only on resize)
   function bbLayer(W, H, dpr){ const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(W * dpr)); c.height = Math.max(1, Math.round(H * dpr)); const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return {c, x}; }
   window.BreakGames.draw = {
     start(el, api){
       const RM = !!api.reducedMotion;
       const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-      const HEAD = HF, TXT = TF;
       const EMOJI = "'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif";
       const COLORS = ['#e63946','#ff8c1a','#ffd60a','#8ac926','#2a9d4b','#19b5a5','#4cc9f0','#2f5fd0','#7b4bd6','#ff70a6','#8b5a2b','#222222'];
       const STAMPS = ['⭐','❤️','🌈','🦋','🌸','🐶','🐱','🦄','🐠','🍕','🍩','🚀','🌞','⚽','🎈','👑'];
@@ -179,8 +65,7 @@
       const MAX_PICS = 6, MAX_STR = 190000; // ~140 KB of JPEG once the data URL's base64 is counted
       const DPR = () => Math.min(window.devicePixelRatio || 1, 2.5);
 
-      const st = {tool: 'brush', color: COLORS[7], rainbow: false, size: 1, stamp: STAMPS[0], picIdx: -1, dirty: false};
-      el.__draw = st; // read-only peek for automated tests
+      const st = {tool: 'brush', color: COLORS[7], rainbow: false, size: 1, stamp: STAMPS[0], picIdx: -1, dirty: false, baked: false};
 
       // ---------- DOM: a studio desk with a glass tool tray ----------
       const css = document.createElement('style');
@@ -264,7 +149,10 @@
       const MAX_STROKES = 30;
       function newPaper(){
         const r = area.getBoundingClientRect(), aw = Math.max(200, r.width - 24), ah = Math.max(150, r.height - 24);
-        PW = 1200; PH = Math.round(Math.max(600, Math.min(1700, PW*ah/aw)));
+        setPaper(1200, Math.round(Math.max(600, Math.min(1700, 1200*ah/aw))));
+      }
+      function setPaper(w, h){
+        PW = w; PH = h; st.baked = false;
         paper = document.createElement('canvas'); paper.width = PW; paper.height = PH; px = paper.getContext('2d');
         base = document.createElement('canvas'); base.width = PW; base.height = PH; bx = base.getContext('2d');
         bx.fillStyle = '#fff'; bx.fillRect(0, 0, PW, PH); strokes = []; render();
@@ -358,7 +246,8 @@
       function render(){ px.drawImage(base, 0, 0); for (const s of strokes) paint(px, s, 0); needView = true; }
       function commit(s){
         strokes.push(s); st.dirty = true;
-        while (strokes.length > MAX_STROKES){ paint(bx, strokes.shift(), 0); }
+        // past the undo limit a stroke is painted into the paper for good: it can no longer be undone, but it is still ink
+        while (strokes.length > MAX_STROKES){ paint(bx, strokes.shift(), 0); st.baked = true; }
       }
 
       // ---------- pointer drawing ----------
@@ -379,11 +268,15 @@
         needView = true;
       }
       const down = e => {
-        if (e.button > 0 || cur) return; e.preventDefault();
+        // A palm resting on the screen touched first and owned the paper, so the Pencil drew nothing and the palm left a
+        // mark: a pen now takes over from a finger, and the finger's unfinished stroke is dropped.
+        if (e.button > 0) return;
+        if (cur){ if (e.pointerType !== 'pen' || cur.pt === 'pen') return; cur = null; render(); }
+        e.preventDefault();
         try{ cv.setPointerCapture(e.pointerId); }catch(_){}
         const [x, y] = toPaper(e);
-        if (st.tool === 'stamp'){ cur = {t: 'stamp', ch: st.stamp, sz: sw(st.size), pts: [x, y, (Math.random() - 0.5)*0.5], id: e.pointerId}; paintStamp(px, cur, 0); }
-        else { cur = {t: 'line', erase: st.tool === 'eraser', rainbow: st.tool === 'brush' && st.rainbow, color: st.color, h0: Math.floor(Math.random()*360), w: lw(st.size)*(st.tool === 'eraser' ? 1.6 : 1), pts: [x, y], dist: [0], id: e.pointerId}; paintLine(px, cur, 0); }
+        if (st.tool === 'stamp'){ cur = {t: 'stamp', ch: st.stamp, sz: sw(st.size), pts: [x, y, (Math.random() - 0.5)*0.5], id: e.pointerId, pt: e.pointerType}; paintStamp(px, cur, 0); }
+        else { cur = {t: 'line', erase: st.tool === 'eraser', rainbow: st.tool === 'brush' && st.rainbow, color: st.color, h0: Math.floor(Math.random()*360), w: lw(st.size)*(st.tool === 'eraser' ? 1.6 : 1), pts: [x, y], dist: [0], id: e.pointerId, pt: e.pointerType}; paintLine(px, cur, 0); }
         needView = true;
       };
       const move = e => {
@@ -402,7 +295,10 @@
       cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 
       // ---------- saving ----------
-      const pics = () => { const p = api.store.get('pics'); return Array.isArray(p) ? p.filter(x => x && typeof x.d === 'string') : []; };
+      // A picture is written into the page as <img src="...">, so only a JPEG or PNG made here is shown: a made-up progress
+      // code put a quote and a script handler in one, and opening the Drawing Pad ran it.
+      const PIC_OK = /^data:image\/(?:jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
+      const pics = () => { const p = api.store.get('pics'); return Array.isArray(p) ? p.filter(x => x && typeof x.d === 'string' && PIC_OK.test(x.d)) : []; };
       function exportPic(){
         let scale = Math.min(1, 900/Math.max(PW, PH)), q = 0.78, url = '';
         for (let tries = 0; tries < 8; tries++){
@@ -414,16 +310,18 @@
         }
         return url;
       }
-      function storePics(list){ try{ api.store.set('pics', list); return true; }catch(e){ return false; } }
+      // the app answers false when the pictures did not fit (older copies of the app threw instead)
+      function storePics(list){ try{ return api.store.set('pics', list) !== false; }catch(e){ return false; } }
       function savePic(replaceOldest){
-        const list = pics(), d = exportPic(), item = {d, t: Date.now()};
-        if (st.picIdx >= 0 && st.picIdx < list.length){ list.splice(st.picIdx, 1); list.unshift(item); }
-        else if (list.length >= MAX_PICS){
-          if (!replaceOldest){ showOv(`<div style="font-size:48px;line-height:1">🖼️</div><div class="dp-q">Your gallery is full</div>
+        const list = pics(), mine = st.picIdx >= 0 && st.picIdx < list.length;
+        // a full gallery asks first: the picture used to be made, thrown away to ask, then made again
+        if (!mine && list.length >= MAX_PICS && !replaceOldest){ showOv(`<div style="font-size:48px;line-height:1">🖼️</div><div class="dp-q">Your gallery is full</div>
             <div style="color:rgba(255,255,255,.75);margin:4px 0 10px">It holds ${MAX_PICS} pictures. Swap out the oldest one?</div>
             ${BTN('replaceOld', 'Yes, swap it', true)}${BTN('close', 'Not now', false)}`); return false; }
-          list.pop(); list.unshift(item);
-        } else list.unshift(item);
+        const item = {d: exportPic(), t: Date.now()};
+        if (mine){ list.splice(st.picIdx, 1); list.unshift(item); }
+        else if (list.length >= MAX_PICS){ list.pop(); list.unshift(item); }
+        else list.unshift(item);
         if (!storePics(list)){ say('Could not save. Delete a picture first.'); return false; }
         st.picIdx = 0; st.dirty = false; say('💾 Saved to your gallery!'); api.confetti(25);
         return true;
@@ -448,12 +346,16 @@
       function openEditor(picIdx){
         hideOv(); mode = 'draw'; st.picIdx = picIdx; st.dirty = false;
         viewSize(); newPaper(); calcFit();
-        if (picIdx >= 0){ const p = pics()[picIdx]; if (p){ const img = new Image(); img.onload = () => { if (!alive) return;
-          const s = Math.min(PW/img.width, PH/img.height), w = img.width*s, h = img.height*s; bx.drawImage(img, (PW - w)/2, (PH - h)/2, w, h); render(); }; img.src = p.d; } }
+        if (picIdx >= 0){ const p = pics()[picIdx]; if (p){ const img = new Image(); img.onload = () => { if (!alive || mode !== 'draw' || st.picIdx !== picIdx) return;
+          // The paper takes the picture's own size. Fitted into paper shaped like the screen, it gained white bands and
+          // shrank each time it was saved after the iPad had turned, and it was resampled (900 to 1200 and back) every save.
+          if (!strokes.length){ setPaper(img.width, img.height); calcFit(); bx.drawImage(img, 0, 0); }
+          else { const s = Math.min(PW/img.width, PH/img.height), w = img.width*s, h = img.height*s; bx.drawImage(img, (PW - w)/2, (PH - h)/2, w, h); }
+          render(); }; img.src = p.d; } }
         drawBar(); needView = true;
       }
       function confirmLeave(){
-        if (!st.dirty || (!strokes.length && st.picIdx < 0)) return gallery();
+        if (!st.dirty || (!strokes.length && !st.baked && st.picIdx < 0)) return gallery();
         showOv(`<div style="font-size:48px;line-height:1">🖼️</div><div class="dp-q">Save your picture first?</div>
           <div style="margin-top:10px">${BTN('saveLeave', '💾 Save', true)}${BTN('leave', 'Don’t save', false)}<br>${BTN('close', 'Keep drawing', false)}</div>`);
       }
@@ -466,7 +368,8 @@
         else if (a === 'brush') st.tool = 'brush';
         else if (a === 'eraser') st.tool = 'eraser';
         else if (a === 'stamps') st.tool = 'stamp';
-        else if (a === 'undo'){ if (strokes.length){ strokes.pop(); render(); st.dirty = true; } else say('Nothing to undo'); }
+        else if (a === 'undo'){ if (cur) return; // Undo tapped with a second finger mid-stroke wiped the stroke's first half
+          if (strokes.length){ strokes.pop(); render(); st.dirty = true; } else say('Nothing to undo'); }
         else if (a === 'clear') showOv(`<div style="font-size:48px;line-height:1">🗑️</div><div class="dp-q">Clear the whole picture?</div>
             <div style="color:rgba(255,255,255,.75);margin:4px 0 8px">You can undo it with ↩️.</div>${BTN('clearYes', 'Yes, clear', true)}${BTN('close', 'Keep it', false)}`);
         else if (a === 'clearYes'){ hideOv(); commit({t: 'clear'}); render(); }
@@ -500,7 +403,7 @@
         alive = false; cancelAnimationFrame(raf); clearTimeout(toastT); window.removeEventListener('resize', onResize);
         cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
         bar.removeEventListener('click', onClick); ov.removeEventListener('click', onClick); if (ro) ro.disconnect();
-        el.innerHTML = ''; delete el.__draw;
+        el.innerHTML = '';
       };
     }
   };
