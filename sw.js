@@ -7,7 +7,7 @@
 //   CACHE      raise it, so every iPad drops the files it saved from the release before.
 //   the ?v=    each must be the number index.html asks for. A different number is a different address: the file is
 //              downloaded and stored a second time, and the copy saved here is never read.
-const CACHE = 'page-quest-v94';
+const CACHE = 'page-quest-v95';
 // Needed to open at all. If one cannot be fetched the install fails, the old worker carries on, and the next visit tries again.
 const CORE = ['./', 'manifest.webmanifest', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 // Everything else the app can ask for, saved on install so that it works offline too. One that fails is fetched when it is first used.
